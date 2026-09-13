@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -223,6 +225,32 @@ func TestRefresh_Success(t *testing.T) {
 		t.Error("refresh_token should not be exposed in refresh response")
 	}
 	_ = getCookieValue(t, w, refreshCookieName)
+}
+
+func TestRefresh_CrossSiteRejected(t *testing.T) {
+	env := setupTestRouter(t)
+	createTestUser(t, env.DB, "CSRF", "csrf@test.com", "password123")
+
+	loginBody := jsonBody(t, map[string]string{"email": "csrf@test.com", "password": "password123"})
+	loginResp := doRequest(env.Router, "POST", "/api/v1/auth/login", loginBody, "")
+	assertStatus(t, loginResp, 200)
+	refreshToken := getCookieValue(t, loginResp, refreshCookieName)
+
+	// Cross-site Origin
+	req, _ := http.NewRequest("POST", "/api/v1/auth/refresh", nil)
+	req.AddCookie(&http.Cookie{Name: refreshCookieName, Value: refreshToken})
+	req.Header.Set("Origin", "https://evil-attacker.com")
+	w := httptest.NewRecorder()
+	env.Router.ServeHTTP(w, req)
+	assertStatus(t, w, 403)
+
+	// Sec-Fetch-Site: cross-site
+	req2, _ := http.NewRequest("POST", "/api/v1/auth/refresh", nil)
+	req2.AddCookie(&http.Cookie{Name: refreshCookieName, Value: refreshToken})
+	req2.Header.Set("Sec-Fetch-Site", "cross-site")
+	w2 := httptest.NewRecorder()
+	env.Router.ServeHTTP(w2, req2)
+	assertStatus(t, w2, 403)
 }
 
 func TestRefresh_ExpiredToken(t *testing.T) {

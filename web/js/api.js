@@ -79,8 +79,11 @@ const API = {
       throw API._networkError(path, url);
     }
 
-    // Auto-refresh on 401
-    if (res.status === 401) {
+    // Auto-refresh on 401, but never for auth endpoints: a 401 from
+    // /auth/login means bad credentials, not an expired session. Letting
+    // these fall through surfaces the server's message to the caller.
+    const isAuthEndpoint = /^\/auth\//.test(path);
+    if (res.status === 401 && !isAuthEndpoint) {
       const refreshed = await API._refresh();
       if (refreshed) {
         headers['Authorization'] = 'Bearer ' + API.getToken();
@@ -125,10 +128,8 @@ const API = {
   },
 
   _networkError(path, url) {
-    return new Error(
-      'Koneksi ke server gagal. Periksa internet/CORS, pastikan API aktif, lalu coba lagi. ' +
-      '(endpoint: ' + url + ')'
-    );
+    // Endpoint/base detail is logged by _logNetworkError; keep it out of user-facing copy.
+    return new Error('Koneksi ke server gagal. Periksa koneksi internet Anda, lalu coba lagi.');
   },
 
   async _refresh() {
@@ -195,10 +196,11 @@ const API = {
   undoCheckin(habitId)      { return API._fetch('/habits/' + habitId + '/check', { method: 'DELETE' }); },
 
   // ── Reports ──
-  getWeeklyReport()         { return API._fetch('/reports/weekly'); },
+  getWeeklyReport(query)    { return API._fetch('/reports/weekly' + (query ? (query.startsWith('?') ? query : '?' + query) : '')); },
   getDailyReport(date)      { return API._fetch('/reports/daily' + (date ? '?date=' + date : '')); },
   getScore(days)            { return API._fetch('/reports/score?days=' + (days || 7)); },
   getInsights()             { return API._fetch('/reports/insights'); },
+  getStats()                { return API._fetch('/reports/stats'); },
 
   // ── Push ──
   getVAPIDKey()             { return API._fetch('/push/vapid-key'); },

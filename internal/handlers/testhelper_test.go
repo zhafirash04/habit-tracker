@@ -118,6 +118,8 @@ func setupTestRouter(t *testing.T) *testEnv {
 				reports.GET("/weekly", reportHandler.Weekly)
 				reports.GET("/score", reportHandler.Score)
 				reports.GET("/insights", reportHandler.Insights)
+				reports.GET("/daily", reportHandler.Daily)
+				reports.GET("/stats", reportHandler.Stats)
 			}
 
 			push := protected.Group("/push")

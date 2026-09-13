@@ -2,10 +2,13 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"regexp"
 	"strings"
+	"time"
+	_ "time/tzdata"
 
 	"github.com/joho/godotenv"
 )
@@ -21,6 +24,8 @@ type Config struct {
 	VAPIDPublicKey  string
 	VAPIDPrivateKey string
 	VAPIDSubject    string
+	Timezone        string
+	TrustedProxies  []string
 }
 
 // Load reads the .env file and returns a populated Config.
@@ -32,13 +37,15 @@ func Load() *Config {
 	return &Config{
 		Port:            getEnv("PORT", "8080"),
 		DatabaseURL:     getEnv("DATABASE_URL", ""),
-		JWTSecret:       getEnv("JWT_SECRET", "default-secret-change-me"),
+		JWTSecret:       getEnv("JWT_SECRET", ""),
 		Environment:     strings.ToLower(getEnv("APP_ENV", "development")),
 		CORSOrigins:     parseOrigins(getEnv("CORS_ALLOWED_ORIGINS", "")),
 		MaxBodyBytes:    getEnvInt64("MAX_BODY_BYTES", 1<<20), // 1 MiB default
 		VAPIDPublicKey:  getEnvTrimmed("VAPID_PUBLIC_KEY", ""),
 		VAPIDPrivateKey: getEnvTrimmed("VAPID_PRIVATE_KEY", ""),
 		VAPIDSubject:    getEnv("VAPID_SUBJECT", "mailto:admin@habitflow.app"),
+		Timezone:        getEnv("APP_TIMEZONE", "Asia/Jakarta"),
+		TrustedProxies:  parseOrigins(getEnv("TRUSTED_PROXIES", "")),
 	}
 }
 
@@ -46,8 +53,14 @@ func (c *Config) Validate() error {
 	if c.DatabaseURL == "" {
 		return errors.New("DATABASE_URL wajib diisi")
 	}
+	if c.JWTSecret == "" {
+		return errors.New("JWT_SECRET wajib diisi")
+	}
 	if c.MaxBodyBytes < 1024 {
 		return errors.New("MAX_BODY_BYTES terlalu kecil")
+	}
+	if _, err := time.LoadLocation(c.Timezone); err != nil {
+		return fmt.Errorf("invalid APP_TIMEZONE: %w", err)
 	}
 	if c.Environment == "production" {
 		if isWeakJWTSecret(c.JWTSecret) {

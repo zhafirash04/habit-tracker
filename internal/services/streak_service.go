@@ -9,8 +9,15 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// WIB is the Asia/Jakarta timezone (UTC+7).
+// WIB is the application timezone location (defaults to Asia/Jakarta / UTC+7).
 var WIB = time.FixedZone("WIB", 7*3600)
+
+// SetTimezone updates the application timezone location.
+func SetTimezone(loc *time.Location) {
+	if loc != nil {
+		WIB = loc
+	}
+}
 
 // TodayWIB returns today's date string in WIB timezone.
 func TodayWIB() string {

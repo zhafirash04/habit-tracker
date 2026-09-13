@@ -1,24 +1,77 @@
-@import "tailwindcss" source("../..");
+@import "tailwindcss" source(none);
 
 /*
  * HabitFlow — Tailwind v4 CSS-first configuration.
- * Replaces the previous CDN <script> + inline tailwind.config.
- * Build command: npx @tailwindcss/cli -i web/css/tailwind-input.css -o web/css/tailwind.css --minify
+ * Neobrutalism: light surfaces, thick black borders, hard offset shadows.
+ *
+ * source(none) disables automatic project-wide scanning so that design
+ * references (stitch-screen-*.html, graphify-out) never leak into the build.
  */
 
-@source "../../web";
+@source "../index.html";
+@source "../js/**/*.js";
 
 @theme {
+  /* Brand */
   --color-primary: #2ec2b3;
-  --color-background-dark: #0b1215;
+  --color-primary-dark: #0f766e;
+  --color-primary-ink: #00201d;
 
-  --font-display: "Inter", sans-serif;
+  /* Neobrutal accents */
+  --color-nb-yellow: #ffd02f;
+  --color-nb-pink: #ff6b9d;
+  --color-nb-purple: #c5a3ff;
+  --color-nb-cyan: #38bdf8;
 
+  /* Semantic */
+  --color-amber-streak: #ff975d;
+  --color-emerald-done: #10b981;
+  --color-danger: #ff5757;
+
+  /* Surfaces */
+  --color-background: #fffdf5;
+  --color-surface: #ffffff;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #fffdf5;
+  --color-surface-container: #ffffff;
+  --color-surface-container-high: #f5f1e6;
+  --color-surface-container-highest: #ece7d9;
+  --color-surface-bright: #e4dfd0;
+
+  /* Secondary / container accents */
+  --color-secondary: #2ec2b3;
+  --color-secondary-container: #2ec2b3;
+  --color-primary-container: #2ec2b3;
+
+  /* Ink */
+  --color-ink: #000000;
+  --color-ink-soft: #333333;
+  --color-ink-muted: #5a5a5a;
+  --color-on-surface: #000000;
+  --color-on-surface-variant: #333333;
+  --color-on-secondary: #00201d;
+  --color-secondary-fixed: #0f5d57;
+  --color-outline: #5a5a5a;
+  --color-outline-variant: #8a8a8a;
+  --color-tertiary-container: #b2410a;
+  --color-tertiary-fixed: #7a2c04;
+  --color-error: #c81e1e;
+  --color-on-error: #4a0000;
+
+  /* Type */
+  --font-display: "Archivo Black", "Space Grotesk", sans-serif;
+  --font-body: "Space Grotesk", "Inter", sans-serif;
+
+  /* Shape — neobrutalism keeps corners small */
   --radius: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 0.75rem;
-  --radius-2xl: 1rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 0.875rem;
   --radius-full: 9999px;
-}
 
-@variant dark (&:where(.dark, .dark *));
+  /* Hard shadows */
+  --shadow-nb: 4px 4px 0 #000;
+  --shadow-nb-sm: 2px 2px 0 #000;
+  --shadow-nb-lg: 6px 6px 0 #000;
+}

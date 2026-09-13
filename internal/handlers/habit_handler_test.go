@@ -285,3 +285,37 @@ func TestDeleteHabit_Unauthorized(t *testing.T) {
 	w := doRequest(env.Router, "DELETE", "/api/v1/habits/1", nil, "")
 	assertStatus(t, w, 401)
 }
+
+func TestGetHabitByID_Success(t *testing.T) {
+	env := setupTestRouter(t)
+	user := createTestUser(t, env.DB, "Get User", "getuser@test.com", "password123")
+	token := generateAccessToken(t, env.Cfg, user.ID, user.Email)
+	habit := createTestHabit(t, env.DB, user.ID, "Target Habit", "health")
+
+	w := doRequest(env.Router, "GET", fmt.Sprintf("/api/v1/habits/%d", habit.ID), nil, token)
+	assertStatus(t, w, 200)
+
+	resp := parseJSON(t, w)
+	if resp["success"] != true {
+		t.Error("expected success=true")
+	}
+	data := resp["data"].(map[string]interface{})
+	if data["name"] != "Target Habit" {
+		t.Errorf("expected name=Target Habit, got %v", data["name"])
+	}
+}
+
+func TestGetHabitByID_NotFound(t *testing.T) {
+	env := setupTestRouter(t)
+	user := createTestUser(t, env.DB, "NF User", "nfuser@test.com", "password123")
+	token := generateAccessToken(t, env.Cfg, user.ID, user.Email)
+
+	w := doRequest(env.Router, "GET", "/api/v1/habits/99999", nil, token)
+	assertStatus(t, w, 404)
+}
+
+func TestGetHabitByID_Unauthorized(t *testing.T) {
+	env := setupTestRouter(t)
+	w := doRequest(env.Router, "GET", "/api/v1/habits/1", nil, "")
+	assertStatus(t, w, 401)
+}

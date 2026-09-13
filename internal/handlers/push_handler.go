@@ -65,7 +65,7 @@ func (h *PushHandler) Unsubscribe(c *gin.Context) {
 	userID := c.GetUint("user_id")
 
 	var body struct {
-		Endpoint string `json:"endpoint" binding:"required"`
+		Endpoint string `json:"endpoint" binding:"required,max=2048"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{

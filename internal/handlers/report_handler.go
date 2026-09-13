@@ -152,3 +152,24 @@ func (h *ReportHandler) Daily(c *gin.Context) {
 		"data":    report,
 	})
 }
+
+// Stats handles GET /api/v1/reports/stats
+func (h *ReportHandler) Stats(c *gin.Context) {
+	userID := c.GetUint("user_id")
+
+	stats, err := h.ReportService.GetUserStats(userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": "Gagal mengambil statistik pengguna: " + err.Error(),
+			"data":    nil,
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "Statistik pengguna berhasil diambil",
+		"data":    stats,
+	})
+}

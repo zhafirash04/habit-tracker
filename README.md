@@ -1,6 +1,6 @@
 <div align="center">
 
-# ✅ HabitFlow
+# HabitFlow
 
 **Bangun kebiasaan tanpa drama.**
 
@@ -33,13 +33,13 @@ Coba langsung tanpa registrasi menggunakan akun demo:
 
 | Fitur | Deskripsi |
 |-------|-----------|
-| ✅ **Check-off Satu Tap** | Tandai habit selesai dengan satu tap. Tanpa friction. |
-| 🔥 **Streak Tracking** | Lihat berapa hari konsisten berturut-turut. |
-| 📊 **Consistency Score** | Skor berbasis completion rate — transparan, bisa diverifikasi. |
-| 🔔 **Push Notification** | Pengingat per habit sesuai jadwal yang kamu tentukan. |
-| 📱 **PWA** | Install di HP seperti native app. Offline-capable. |
-| 📈 **Weekly Report** | Laporan mingguan otomatis dengan insight pola kebiasaan. |
-| 🔐 **Auth** | Register/login dengan JWT + refresh token rotation. |
+| **Check-off Satu Tap** | Tandai habit selesai dengan satu tap. Tanpa friction. |
+| **Streak Tracking** | Lihat berapa hari konsisten berturut-turut. |
+| **Consistency Score** | Skor berbasis completion rate — transparan, bisa diverifikasi. |
+| **Push Notification** | Pengingat per habit sesuai jadwal yang kamu tentukan. |
+| **PWA** | Install di HP seperti native app. Offline-capable. |
+| **Weekly Report** | Laporan mingguan otomatis dengan insight pola kebiasaan. |
+| **Auth** | Register/login dengan JWT + refresh token rotation. |
 
 ## Tech Stack
 
@@ -131,7 +131,7 @@ go run cmd/generate-vapid/main.go
 ```bash
 npm run build:css
 go run cmd/server/main.go
-# 🚀 Server running at http://localhost:8080
+# Server running at http://localhost:8080
 ```
 
 ## API Endpoints

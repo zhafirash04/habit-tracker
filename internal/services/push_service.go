@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/url"
 	"regexp"
 	"strings"
@@ -34,13 +35,13 @@ func NewPushService(db *gorm.DB, cfg *config.Config) *PushService {
 
 // SubscribeKeys holds the p256dh and auth keys from the browser PushSubscription.
 type SubscribeKeys struct {
-	P256dh string `json:"p256dh" binding:"required"`
-	Auth   string `json:"auth" binding:"required"`
+	P256dh string `json:"p256dh" binding:"required,max=500"`
+	Auth   string `json:"auth" binding:"required,max=500"`
 }
 
 // SubscribeInput matches the browser PushSubscription object format.
 type SubscribeInput struct {
-	Endpoint string        `json:"endpoint" binding:"required"`
+	Endpoint string        `json:"endpoint" binding:"required,max=2048"`
 	Keys     SubscribeKeys `json:"keys" binding:"required"`
 }
 
@@ -159,6 +160,29 @@ func (s *PushService) GetVAPIDPublicKey() string {
 	return key
 }
 
+func isPrivateOrReservedHost(host string) bool {
+	hostname := host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		hostname = h
+	}
+	hostname = strings.ToLower(strings.TrimSpace(hostname))
+
+	if hostname == "localhost" || strings.HasSuffix(hostname, ".local") || strings.HasSuffix(hostname, ".internal") || strings.HasSuffix(hostname, ".lan") {
+		return true
+	}
+
+	ip := net.ParseIP(hostname)
+	if ip != nil {
+		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
+			return true
+		}
+		if ip.String() == "169.254.169.254" {
+			return true
+		}
+	}
+	return false
+}
+
 func validateSubscribeInput(input SubscribeInput) error {
 	endpoint := strings.TrimSpace(input.Endpoint)
 	if endpoint == "" || len(endpoint) > 2048 {
@@ -168,6 +192,10 @@ func validateSubscribeInput(input SubscribeInput) error {
 	u, err := url.Parse(endpoint)
 	if err != nil || u.Scheme != "https" || u.Host == "" {
 		return errors.New("endpoint harus URL https yang valid")
+	}
+
+	if isPrivateOrReservedHost(u.Host) {
+		return errors.New("endpoint tidak boleh mengarah ke jaringan privat atau localhost")
 	}
 
 	p256 := strings.TrimSpace(input.Keys.P256dh)

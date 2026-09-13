@@ -1,6 +1,7 @@
 package services
 
 import (
+	"fmt"
 	"time"
 
 	"habitflow/internal/models"
@@ -103,7 +104,7 @@ func (s *ReportService) GenerateWeeklyForPeriod(userID uint, startStr, endStr st
 	}
 
 	// Get consistency score
-	score, err := s.ScoreService.Calculate(userID, days)
+	score, err := s.ScoreService.CalculateForRange(userID, startDate, endDate)
 	if err != nil {
 		return nil, err
 	}
@@ -190,4 +191,212 @@ func (s *ReportService) GenerateWeeklyForPeriod(userID uint, startStr, endStr st
 		Streaks:        streaks,
 		DailyBreakdown: breakdown,
 	}, nil
+}
+
+// Badge represents a gamification milestone or achievement.
+type Badge struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Icon        string `json:"icon"`
+	Category    string `json:"category"`
+	Unlocked    bool   `json:"unlocked"`
+	Progress    string `json:"progress"`
+}
+
+// UserStats represents comprehensive gamified profile statistics.
+type UserStats struct {
+	TotalCheckins    int     `json:"total_checkins"`
+	ActiveHabits     int     `json:"active_habits"`
+	CurrentStreak    int     `json:"current_streak"`
+	LongestStreak    int     `json:"longest_streak"`
+	ConsistencyScore float64 `json:"consistency_score"`
+	TotalXP          int     `json:"total_xp"`
+	Level            int     `json:"level"`
+	LevelTitle       string  `json:"level_title"`
+	CurrentLevelXP   int     `json:"current_level_xp"`
+	NextLevelXP      int     `json:"next_level_xp"`
+	LevelProgressPct int     `json:"level_progress_pct"`
+	Badges           []Badge `json:"badges"`
+}
+
+// GetUserStats calculates cumulative XP, level, badges, and all-time user statistics.
+func (s *ReportService) GetUserStats(userID uint) (*UserStats, error) {
+	var totalCheckins int64
+	if err := s.DB.Model(&models.HabitLog{}).Where("user_id = ? AND is_done = ?", userID, true).Count(&totalCheckins).Error; err != nil {
+		return nil, err
+	}
+
+	var habits []models.Habit
+	if err := s.DB.Where("user_id = ? AND is_active = ?", userID, true).Find(&habits).Error; err != nil {
+		return nil, err
+	}
+	activeHabits := len(habits)
+
+	currentStreak := 0
+	longestStreak := 0
+	if activeHabits > 0 {
+		activeIDs := make([]uint, activeHabits)
+		for i, h := range habits {
+			activeIDs[i] = h.ID
+		}
+		var streaks []models.Streak
+		s.DB.Where("habit_id IN ?", activeIDs).Find(&streaks)
+		for _, st := range streaks {
+			if st.CurrentStreak > currentStreak {
+				currentStreak = st.CurrentStreak
+			}
+			if st.LongestStreak > longestStreak {
+				longestStreak = st.LongestStreak
+			}
+		}
+	}
+
+	consistencyScore := 0.0
+	scoreObj, err := s.ScoreService.Calculate(userID, 30)
+	if err == nil && scoreObj != nil {
+		consistencyScore = scoreObj.Overall
+	}
+
+	totalXP := int(totalCheckins)*10 + currentStreak*15 + longestStreak*25 + int(consistencyScore*5)
+
+	type levelTier struct {
+		level  int
+		title  string
+		minXP  int
+		nextXP int
+	}
+	tiers := []levelTier{
+		{1, "Pemula Bersemangat", 0, 150},
+		{2, "Pencari Ritme", 150, 400},
+		{3, "Pembangun Kebiasaan", 400, 800},
+		{4, "Penjaga Momentum", 800, 1500},
+		{5, "Ksatria Disiplin", 1500, 2500},
+		{6, "Master Kebiasaan", 2500, 4000},
+		{7, "Titan Konsistensi", 4000, 6000},
+		{8, "Legenda Disiplin", 6000, 8500},
+		{9, "Grandmaster Flow", 8500, 12000},
+		{10, "Dewa Kebiasaan", 12000, 12000},
+	}
+
+	level := 1
+	levelTitle := tiers[0].title
+	minXP := 0
+	nextXP := tiers[0].nextXP
+	progressPct := 0
+
+	for _, t := range tiers {
+		if totalXP >= t.minXP {
+			level = t.level
+			levelTitle = t.title
+			minXP = t.minXP
+			nextXP = t.nextXP
+		}
+	}
+
+	if nextXP > minXP {
+		progressPct = (totalXP - minXP) * 100 / (nextXP - minXP)
+		if progressPct > 100 {
+			progressPct = 100
+		}
+	} else {
+		progressPct = 100
+	}
+
+	badges := []Badge{
+		{
+			ID:          "first_spark",
+			Title:       "Langkah Pertama",
+			Description: "Lakukan check-in kebiasaan pertamamu",
+			Icon:        "bolt",
+			Category:    "milestone",
+			Unlocked:    totalCheckins >= 1,
+			Progress:    fmt.Sprintf("%d/1", minInt(int(totalCheckins), 1)),
+		},
+		{
+			ID:          "trio_streak",
+			Title:       "Ritme 3 Hari",
+			Description: "Capai streak minimal 3 hari berturut-turut",
+			Icon:        "local_fire_department",
+			Category:    "streak",
+			Unlocked:    longestStreak >= 3,
+			Progress:    fmt.Sprintf("%d/3", minInt(longestStreak, 3)),
+		},
+		{
+			ID:          "week_warrior",
+			Title:       "Ksatria Seminggu",
+			Description: "Pertahankan streak selama 7 hari berturut-turut",
+			Icon:        "military_tech",
+			Category:    "streak",
+			Unlocked:    longestStreak >= 7,
+			Progress:    fmt.Sprintf("%d/7", minInt(longestStreak, 7)),
+		},
+		{
+			ID:          "habit_lock_21",
+			Title:       "Kunci Identitas 21 Hari",
+			Description: "Pertahankan streak 21 hari untuk mengunci kebiasaan baru",
+			Icon:        "lock_open",
+			Category:    "streak",
+			Unlocked:    longestStreak >= 21,
+			Progress:    fmt.Sprintf("%d/21", minInt(longestStreak, 21)),
+		},
+		{
+			ID:          "century_club",
+			Title:       "Klub 100",
+			Description: "Selesaikan total 100 kali check-in kebiasaan",
+			Icon:        "workspace_premium",
+			Category:    "milestone",
+			Unlocked:    totalCheckins >= 100,
+			Progress:    fmt.Sprintf("%d/100", minInt(int(totalCheckins), 100)),
+		},
+		{
+			ID:          "multi_tasker",
+			Title:       "Multi-Disiplin",
+			Description: "Miliki minimal 3 kebiasaan aktif sekaligus",
+			Icon:        "interests",
+			Category:    "routine",
+			Unlocked:    activeHabits >= 3,
+			Progress:    fmt.Sprintf("%d/3", minInt(activeHabits, 3)),
+		},
+		{
+			ID:          "perfectionist",
+			Title:       "Perfeksionis",
+			Description: "Capai skor konsistensi 90% atau lebih",
+			Icon:        "verified",
+			Category:    "score",
+			Unlocked:    consistencyScore >= 90,
+			Progress:    fmt.Sprintf("%.0f%%/90%%", consistencyScore),
+		},
+		{
+			ID:          "marathoner_30",
+			Title:       "Maraton 30 Hari",
+			Description: "Capai rekor streak legendaris 30 hari tanpa putus",
+			Icon:        "emoji_events",
+			Category:    "streak",
+			Unlocked:    longestStreak >= 30,
+			Progress:    fmt.Sprintf("%d/30", minInt(longestStreak, 30)),
+		},
+	}
+
+	return &UserStats{
+		TotalCheckins:    int(totalCheckins),
+		ActiveHabits:     activeHabits,
+		CurrentStreak:    currentStreak,
+		LongestStreak:    longestStreak,
+		ConsistencyScore: consistencyScore,
+		TotalXP:          totalXP,
+		Level:            level,
+		LevelTitle:       levelTitle,
+		CurrentLevelXP:   totalXP - minXP,
+		NextLevelXP:      nextXP - minXP,
+		LevelProgressPct: progressPct,
+		Badges:           badges,
+	}, nil
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }

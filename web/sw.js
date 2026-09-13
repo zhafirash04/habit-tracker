@@ -1,4 +1,4 @@
-const CACHE_NAME = 'habitflow-v12';
+const CACHE_NAME = 'habitflow-v17';
 const API_CACHE = 'habitflow-api-v7';
 const ASSETS = [
   '/',
@@ -86,8 +86,8 @@ self.addEventListener('push', function(event) {
       vibrate: [200, 100, 200],
       data: data.data || {},
       actions: [
-        { action: 'checkin', title: '✅ Selesai' },
-        { action: 'later', title: '⏰ Nanti' }
+        { action: 'checkin', title: 'Selesai' },
+        { action: 'later', title: 'Nanti' }
       ]
     })
   );
@@ -114,8 +114,8 @@ self.addEventListener('notificationclick', function(event) {
           }
         }).then((resp) => {
           if (resp.ok) {
-            return self.registration.showNotification('HabitFlow 🔁', {
-              body: 'Habit berhasil dicheckin! 🔥',
+            return self.registration.showNotification('HabitFlow', {
+              body: 'Habit berhasil dicheckin!',
               icon: '/icons/icon-192.png',
               badge: '/icons/badge-72.png',
             });

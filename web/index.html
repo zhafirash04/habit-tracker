@@ -1,24 +1,27 @@
 <!DOCTYPE html>
-<html class="dark" lang="id">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <meta name="description" content="HabitFlow — Bangun kebiasaan konsisten dengan effort minimal">
-    <meta name="theme-color" content="#2ec2b3">
+    <meta name="theme-color" content="#FFFDF5">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>HabitFlow</title>
     <link rel="manifest" href="/manifest.json?v=3">
     <link rel="icon" href="/icons/favicon.svg?v=3" type="image/svg+xml">
     <link rel="shortcut icon" href="/icons/favicon.svg?v=3" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0" rel="stylesheet">
     <link rel="stylesheet" href="/css/tailwind.css">
     <link rel="stylesheet" href="/css/app.css">
 </head>
-<body class="bg-background-dark font-display text-slate-200 antialiased min-h-screen">
+<body class="bg-background font-body text-black antialiased min-h-screen">
     <div id="app"></div>
-    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2"></div>
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none"></div>
 
     <script src="/js/api.js"></script>
     <script src="/js/icons.js"></script>

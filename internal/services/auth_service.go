@@ -31,15 +31,15 @@ func NewAuthService(db *gorm.DB, cfg *config.Config) *AuthService {
 
 // RegisterInput holds the data needed to register a user.
 type RegisterInput struct {
-	Name     string `json:"name" binding:"required,min=2"`
-	Email    string `json:"email" binding:"required,email"`
-	Password string `json:"password" binding:"required,min=8"`
+	Name     string `json:"name" binding:"required,min=2,max=100"`
+	Email    string `json:"email" binding:"required,email,max=255"`
+	Password string `json:"password" binding:"required,min=8,max=72"`
 }
 
 // LoginInput holds the data needed to log in a user.
 type LoginInput struct {
-	Email    string `json:"email" binding:"required,email"`
-	Password string `json:"password" binding:"required"`
+	Email    string `json:"email" binding:"required,email,max=255"`
+	Password string `json:"password" binding:"required,max=72"`
 }
 
 // TokenResponse is the response payload containing JWT tokens.

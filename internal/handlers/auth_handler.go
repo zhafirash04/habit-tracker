@@ -1,10 +1,13 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
+	"habitflow/internal/middleware"
 	"habitflow/internal/services"
 
 	"github.com/gin-gonic/gin"
@@ -97,11 +100,13 @@ func (h *AuthHandler) Login(c *gin.Context) {
 func (h *AuthHandler) Refresh(c *gin.Context) {
 	refreshToken, ok := h.extractRefreshToken(c)
 	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "Refresh token diperlukan",
-			"data":    nil,
-		})
+		if !c.Writer.Written() {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"success": false,
+				"message": "Refresh token diperlukan",
+				"data":    nil,
+			})
+		}
 		return
 	}
 	tokens, err := h.Service.RefreshToken(refreshToken)
@@ -131,11 +136,13 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 func (h *AuthHandler) Logout(c *gin.Context) {
 	refreshToken, ok := h.extractRefreshToken(c)
 	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "Refresh token diperlukan",
-			"data":    nil,
-		})
+		if !c.Writer.Written() {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"success": false,
+				"message": "Refresh token diperlukan",
+				"data":    nil,
+			})
+		}
 		return
 	}
 
@@ -157,8 +164,38 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 	})
 }
 
+func (h *AuthHandler) isCSRFAllowed(c *gin.Context) bool {
+	// 1. Check Fetch Metadata if available (modern browsers)
+	if secFetchSite := c.GetHeader("Sec-Fetch-Site"); secFetchSite == "cross-site" {
+		return false
+	}
+
+	// 2. Check Origin header (sent on cross-origin POST)
+	if origin := c.GetHeader("Origin"); origin != "" {
+		return middleware.IsOriginAllowed(origin, h.Service.Cfg)
+	}
+
+	// 3. Check Referer header if Origin is missing
+	if referer := c.GetHeader("Referer"); referer != "" {
+		if u, err := url.Parse(referer); err == nil && u.Scheme != "" && u.Host != "" {
+			refOrigin := fmt.Sprintf("%s://%s", u.Scheme, u.Host)
+			return middleware.IsOriginAllowed(refOrigin, h.Service.Cfg)
+		}
+	}
+
+	return true
+}
+
 func (h *AuthHandler) extractRefreshToken(c *gin.Context) (string, bool) {
 	if cookieToken, err := c.Cookie(refreshCookieName); err == nil && strings.TrimSpace(cookieToken) != "" {
+		if !h.isCSRFAllowed(c) {
+			c.JSON(http.StatusForbidden, gin.H{
+				"success": false,
+				"message": "Permintaan lintas domain (cross-site) tidak diizinkan",
+				"data":    nil,
+			})
+			return "", false
+		}
 		return cookieToken, true
 	}
 

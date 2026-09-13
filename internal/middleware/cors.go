@@ -19,7 +19,7 @@ func CORSMiddleware(cfg ...*config.Config) gin.HandlerFunc {
 
 	return func(c *gin.Context) {
 		origin := c.Request.Header.Get("Origin")
-		allowed := isOriginAllowed(origin, conf)
+		allowed := IsOriginAllowed(origin, conf)
 
 		if allowed {
 			c.Header("Access-Control-Allow-Origin", origin)
@@ -48,7 +48,8 @@ func CORSMiddleware(cfg ...*config.Config) gin.HandlerFunc {
 	}
 }
 
-func isOriginAllowed(origin string, cfg *config.Config) bool {
+// IsOriginAllowed checks whether the provided origin is allowed by configuration or defaults.
+func IsOriginAllowed(origin string, cfg *config.Config) bool {
 	if origin == "" {
 		return false
 	}

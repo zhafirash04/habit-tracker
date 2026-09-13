@@ -59,6 +59,40 @@ func TestSubscribe_InvalidEndpoint(t *testing.T) {
 	assertStatus(t, w, 400)
 }
 
+func TestSubscribe_SSRF_Blocked(t *testing.T) {
+	env := setupTestRouter(t)
+	user := createTestUser(t, env.DB, "SsrfUser", "ssrf@test.com", "password123")
+	token := generateAccessToken(t, env.Cfg, user.ID, user.Email)
+
+	blockedEndpoints := []string{
+		"https://localhost/push",
+		"https://127.0.0.1:8080/push",
+		"https://169.254.169.254/latest/meta-data",
+		"https://10.0.0.1/push",
+		"https://192.168.1.1/push",
+		"https://172.16.0.1/push",
+		"https://service.internal/push",
+		"https://router.local/push",
+	}
+
+	for _, endpoint := range blockedEndpoints {
+		body := jsonBody(t, map[string]interface{}{
+			"endpoint": endpoint,
+			"keys": map[string]string{
+				"p256dh": "BF4M7u4Lh2Jd93xQ6xQ4JYq9hY3w6U8m8Mok1S6k3qAq9Tg3s3",
+				"auth":   "Q2h4Qm5wY2s5U3Jm",
+			},
+		})
+
+		w := doRequest(env.Router, "POST", "/api/v1/push/subscribe", body, token)
+		assertStatus(t, w, 400)
+		resp := parseJSON(t, w)
+		if resp["success"] != false {
+			t.Errorf("expected success=false for SSRF endpoint %s", endpoint)
+		}
+	}
+}
+
 func TestSubscribe_SubscriptionLimit(t *testing.T) {
 	env := setupTestRouter(t)
 	user := createTestUser(t, env.DB, "LimitPush", "limitpush@test.com", "password123")

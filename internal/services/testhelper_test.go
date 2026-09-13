@@ -26,6 +26,8 @@ func setupTestDB(t *testing.T) *gorm.DB {
 		&models.Habit{},
 		&models.HabitLog{},
 		&models.Streak{},
+		&models.PushSubscription{},
+		&models.RefreshToken{},
 	)
 	if err != nil {
 		t.Fatalf("failed to migrate test db: %v", err)

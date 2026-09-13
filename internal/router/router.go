@@ -14,6 +14,13 @@ import (
 func Setup(cfg *config.Config) *gin.Engine {
 	r := gin.Default()
 
+	// Configure trusted proxies to prevent IP spoofing via X-Forwarded-For
+	if cfg != nil && len(cfg.TrustedProxies) > 0 {
+		_ = r.SetTrustedProxies(cfg.TrustedProxies)
+	} else {
+		_ = r.SetTrustedProxies(nil)
+	}
+
 	// Global middleware
 	r.Use(middleware.CORSMiddleware(cfg))
 	r.Use(middleware.SecurityHeadersMiddleware(cfg))
@@ -92,6 +99,7 @@ func Setup(cfg *config.Config) *gin.Engine {
 				reports.GET("/daily", reportHandler.Daily)
 				reports.GET("/score", reportHandler.Score)
 				reports.GET("/insights", reportHandler.Insights)
+				reports.GET("/stats", reportHandler.Stats)
 			}
 
 			// Push notifications

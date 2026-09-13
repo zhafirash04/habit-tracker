@@ -68,3 +68,97 @@ func TestWeeklyBreakdown_IgnoresRetroactiveHabits(t *testing.T) {
 		t.Errorf("March 12: expected completed=2, got %d", day2.Completed)
 	}
 }
+
+func TestGetUserStats_GamificationLevelsAndBadges(t *testing.T) {
+	db := setupTestDB(t)
+	scoreSvc := NewScoreService(db)
+	insightSvc := NewInsightService(db)
+	svc := NewReportService(db, scoreSvc, insightSvc)
+
+	user := models.User{Name: "GamerUser", Email: "gamer@test.com", PasswordHash: "hash"}
+	db.Create(&user)
+
+	habit := models.Habit{UserID: user.ID, Name: "Membaca Buku", Category: "learning", IsActive: true}
+	db.Create(&habit)
+	db.Create(&models.Streak{HabitID: habit.ID, CurrentStreak: 5, LongestStreak: 8})
+
+	// Insert 10 logs
+	for i := 0; i < 10; i++ {
+		date := time.Now().AddDate(0, 0, -i).Format("2006-01-02")
+		db.Create(&models.HabitLog{HabitID: habit.ID, UserID: user.ID, Date: date, IsDone: true})
+	}
+
+	stats, err := svc.GetUserStats(user.ID)
+	if err != nil {
+		t.Fatalf("GetUserStats failed: %v", err)
+	}
+
+	if stats.TotalCheckins != 10 {
+		t.Errorf("expected 10 total checkins, got %d", stats.TotalCheckins)
+	}
+	if stats.CurrentStreak != 5 {
+		t.Errorf("expected current streak 5, got %d", stats.CurrentStreak)
+	}
+	if stats.LongestStreak != 8 {
+		t.Errorf("expected longest streak 8, got %d", stats.LongestStreak)
+	}
+	if stats.TotalXP <= 0 {
+		t.Errorf("expected positive TotalXP, got %d", stats.TotalXP)
+	}
+	if stats.Level < 1 {
+		t.Errorf("expected level >= 1, got %d", stats.Level)
+	}
+	if stats.LevelTitle == "" {
+		t.Error("expected non-empty level title")
+	}
+
+	// Verify badges logic: "first_spark", "trio_streak", "week_warrior" should be unlocked
+	unlockedMap := make(map[string]bool)
+	for _, b := range stats.Badges {
+		unlockedMap[b.ID] = b.Unlocked
+	}
+	if !unlockedMap["first_spark"] {
+		t.Error("expected first_spark badge to be unlocked with 10 checkins")
+	}
+	if !unlockedMap["trio_streak"] {
+		t.Error("expected trio_streak badge to be unlocked with 8 longest streak")
+	}
+	if !unlockedMap["week_warrior"] {
+		t.Error("expected week_warrior badge to be unlocked with 8 longest streak")
+	}
+	if unlockedMap["century_club"] {
+		t.Error("expected century_club badge to be locked with only 10 checkins")
+	}
+}
+
+func TestScore_CalculateForRange(t *testing.T) {
+	db := setupTestDB(t)
+	scoreSvc := NewScoreService(db)
+
+	user := models.User{Name: "RangeUser", Email: "range@test.com", PasswordHash: "hash"}
+	db.Create(&user)
+
+	habit := models.Habit{UserID: user.ID, Name: "Meditasi", Category: "mindfulness", IsActive: true}
+	db.Create(&habit)
+
+	start := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 3, 7, 0, 0, 0, 0, time.UTC)
+
+	// Create 4 check-ins in the 7-day range
+	for i := 0; i < 4; i++ {
+		date := start.AddDate(0, 0, i).Format("2006-01-02")
+		db.Create(&models.HabitLog{HabitID: habit.ID, UserID: user.ID, Date: date, IsDone: true})
+	}
+
+	score, err := scoreSvc.CalculateForRange(user.ID, start, end)
+	if err != nil {
+		t.Fatalf("CalculateForRange failed: %v", err)
+	}
+
+	if len(score.HabitScores) != 1 {
+		t.Fatalf("expected 1 habit score, got %d", len(score.HabitScores))
+	}
+	if score.HabitScores[0].Done != 4 {
+		t.Errorf("expected 4 done, got %d", score.HabitScores[0].Done)
+	}
+}

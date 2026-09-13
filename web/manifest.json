@@ -1,10 +1,11 @@
+
 {
   "name": "HabitFlow - Monitor Kebiasaan",
   "short_name": "HabitFlow",
   "description": "Bangun kebiasaan konsisten dengan effort minimal",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b1215",
+  "background_color": "#FFFDF5",
   "theme_color": "#2ec2b3",
   "orientation": "portrait-primary",
   "icons": [

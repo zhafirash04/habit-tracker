@@ -23,6 +23,12 @@ func main() {
 		log.Fatalf("Invalid configuration: %v", err)
 	}
 
+	// Initialize timezone
+	if loc, err := time.LoadLocation(cfg.Timezone); err == nil {
+		services.SetTimezone(loc)
+		log.Printf("Timezone set to: %s", cfg.Timezone)
+	}
+
 	// Initialize database
 	database.Init(cfg)
 
@@ -47,7 +53,7 @@ func main() {
 
 	// Graceful shutdown
 	go func() {
-		log.Printf("🚀 HabitFlow server starting on port %s", cfg.Port)
+		log.Printf("HabitFlow server starting on port %s", cfg.Port)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("Server error: %v", err)
 		}
@@ -77,5 +83,5 @@ func main() {
 		sqlDB.Close()
 	}
 
-	log.Println("✅ HabitFlow server stopped gracefully")
+	log.Println("HabitFlow server stopped gracefully")
 }

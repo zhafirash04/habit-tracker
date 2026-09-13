@@ -131,3 +131,61 @@ func TestInsights_Unauthorized(t *testing.T) {
 	w := doRequest(env.Router, "GET", "/api/v1/reports/insights", nil, "")
 	assertStatus(t, w, 401)
 }
+
+// ─── Stats & Gamification Tests ───────────────────────────────────
+
+func TestStats_Success(t *testing.T) {
+	env := setupTestRouter(t)
+	user := createTestUser(t, env.DB, "StatsUser", "stats@test.com", "password123")
+	token := generateAccessToken(t, env.Cfg, user.ID, user.Email)
+
+	w := doRequest(env.Router, "GET", "/api/v1/reports/stats", nil, token)
+	assertStatus(t, w, 200)
+
+	resp := parseJSON(t, w)
+	if resp["success"] != true {
+		t.Error("expected success=true")
+	}
+	data := resp["data"].(map[string]interface{})
+	if data["level"] == nil || data["level_title"] == nil {
+		t.Error("expected level and level_title in stats response")
+	}
+	if data["badges"] == nil {
+		t.Error("expected badges array in stats response")
+	}
+}
+
+func TestStats_Unauthorized(t *testing.T) {
+	env := setupTestRouter(t)
+	w := doRequest(env.Router, "GET", "/api/v1/reports/stats", nil, "")
+	assertStatus(t, w, 401)
+}
+
+func TestDaily_Success(t *testing.T) {
+	env := setupTestRouter(t)
+	user := createTestUser(t, env.DB, "DailyUser", "daily@test.com", "password123")
+	token := generateAccessToken(t, env.Cfg, user.ID, user.Email)
+
+	w := doRequest(env.Router, "GET", "/api/v1/reports/daily", nil, token)
+	assertStatus(t, w, 200)
+
+	resp := parseJSON(t, w)
+	if resp["success"] != true {
+		t.Error("expected success=true")
+	}
+}
+
+func TestDaily_WithDate(t *testing.T) {
+	env := setupTestRouter(t)
+	user := createTestUser(t, env.DB, "DailyUser2", "daily2@test.com", "password123")
+	token := generateAccessToken(t, env.Cfg, user.ID, user.Email)
+
+	w := doRequest(env.Router, "GET", "/api/v1/reports/daily?date=2026-09-10", nil, token)
+	assertStatus(t, w, 200)
+}
+
+func TestDaily_Unauthorized(t *testing.T) {
+	env := setupTestRouter(t)
+	w := doRequest(env.Router, "GET", "/api/v1/reports/daily", nil, "")
+	assertStatus(t, w, 401)
+}

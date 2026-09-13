@@ -120,4 +120,4 @@ Dokumen ini merangkum checklist integrasi end-to-end untuk memastikan semua komp
 | Deployment Readiness | 7 |
 | **Total** | **50** |
 
-> ✅ Tandai setiap item dengan ☑ setelah diverifikasi. Semua item harus ☑ sebelum deployment ke production.
+> Tandai setiap item dengan ☑ setelah diverifikasi. Semua item harus ☑ sebelum deployment ke production.

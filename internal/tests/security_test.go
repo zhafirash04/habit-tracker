@@ -84,6 +84,7 @@ func setupSecurityRouter(t *testing.T) *secEnv {
 	r.Use(middleware.CORSMiddleware(cfg))
 
 	api := r.Group("/api/v1")
+	api.Use(middleware.RequireJSONMiddleware())
 	{
 		auth := api.Group("/auth")
 		{
@@ -113,6 +114,8 @@ func setupSecurityRouter(t *testing.T) *secEnv {
 				reports.GET("/weekly", reportH.Weekly)
 				reports.GET("/score", reportH.Score)
 				reports.GET("/insights", reportH.Insights)
+				reports.GET("/daily", reportH.Daily)
+				reports.GET("/stats", reportH.Stats)
 			}
 
 			push := protected.Group("/push")
@@ -629,10 +632,8 @@ func TestSecurity_FieldLengthLimits(t *testing.T) {
 			jBody(t, map[string]string{
 				"name": "Long", "email": longEmail, "password": "password123",
 			}), "")
-		// FINDING: Gin's email validator does not enforce a max length.
-		// Recommendation: add max=254 to RegisterInput.Email binding tag (RFC 5321).
 		if w.Code == 201 {
-			t.Log("SECURITY FINDING: 10000-char email accepted — add max length validation")
+			t.Error("10000-char email should be rejected with max=255 validation")
 		}
 	})
 
@@ -667,10 +668,8 @@ func TestSecurity_ContentTypeValidation(t *testing.T) {
 		w := httptest.NewRecorder()
 		env.Router.ServeHTTP(w, req)
 
-		// FINDING: Gin's ShouldBindJSON parses body regardless of Content-Type.
-		// Recommendation: add middleware to reject non-JSON content types on API routes.
-		if w.Code == 201 {
-			t.Log("SECURITY FINDING: text/plain accepted — consider content-type enforcement middleware")
+		if w.Code != http.StatusUnsupportedMediaType {
+			t.Errorf("Expected status 415 (Unsupported Media Type), got %d", w.Code)
 		}
 	})
 
@@ -682,8 +681,8 @@ func TestSecurity_ContentTypeValidation(t *testing.T) {
 		w := httptest.NewRecorder()
 		env.Router.ServeHTTP(w, req)
 
-		if w.Code == 201 {
-			t.Error("XML body should not create a habit")
+		if w.Code != http.StatusUnsupportedMediaType {
+			t.Errorf("Expected status 415 (Unsupported Media Type), got %d", w.Code)
 		}
 	})
 }
@@ -779,6 +778,8 @@ func TestSecurity_VAPIDPrivateKeyNotLeaked(t *testing.T) {
 		{"GET", "/api/v1/reports/weekly"},
 		{"GET", "/api/v1/reports/score"},
 		{"GET", "/api/v1/reports/insights"},
+			{"GET", "/api/v1/reports/daily"},
+			{"GET", "/api/v1/reports/stats"},
 	}
 	for _, ep := range endpoints {
 		var ew *httptest.ResponseRecorder
@@ -866,6 +867,8 @@ func TestSecurity_AllProtectedEndpointsRequireAuth(t *testing.T) {
 		{"GET", "/api/v1/reports/weekly"},
 		{"GET", "/api/v1/reports/score"},
 		{"GET", "/api/v1/reports/insights"},
+			{"GET", "/api/v1/reports/daily"},
+			{"GET", "/api/v1/reports/stats"},
 		{"GET", "/api/v1/push/vapid-key"},
 		{"POST", "/api/v1/push/subscribe"},
 		{"DELETE", "/api/v1/push/unsubscribe"},
