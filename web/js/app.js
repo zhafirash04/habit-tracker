@@ -195,6 +195,32 @@
  const map = { health: 'Kesehatan', fitness: 'Olahraga', learning: 'Belajar', productivity: 'Produktivitas', mindfulness: 'Mindfulness', finance: 'Keuangan', social: 'Sosial', general: 'Lainnya', spiritual: 'Mindfulness', creative: 'Kreatif' };
  return map[cat] || 'Lainnya';
  }
+ function getCategoryMaterialIcon(cat) {
+ switch ((cat || '').toLowerCase()) {
+ case 'fitness':
+ case 'kebugaran':
+ case 'olahraga': return 'fitness_center';
+ case 'health':
+ case 'kesehatan': return 'favorite';
+ case 'mindfulness':
+ case 'spiritual': return 'self_improvement';
+ case 'learning':
+ case 'belajar':
+ case 'pengembangan': return 'school';
+ case 'productivity':
+ case 'produktivitas': return 'bolt';
+ case 'finance':
+ case 'keuangan': return 'account_balance_wallet';
+ case 'social':
+ case 'sosial': return 'group';
+ case 'creative':
+ case 'kreativitas': return 'palette';
+ case 'general':
+ case 'umum':
+ case 'lainnya': return 'auto_awesome';
+ default: return 'task_alt';
+ }
+ }
  function categorySVG(cat) {
  const svgs = {
  health: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>',
@@ -1143,22 +1169,6 @@
 
  list.innerHTML = filtered.map(h => habitCard(h)).join('');
  bindHabitCards();
- }
-
- function getCategoryMaterialIcon(cat) {
- switch ((cat || '').toLowerCase()) {
- case 'kesehatan': return 'water_drop';
- case 'mindfulness': return 'self_improvement';
- case 'kebugaran':
- case 'olahraga': return 'fitness_center';
- case 'pengembangan':
- case 'belajar': return 'menu_book';
- case 'produktivitas': return 'task_alt';
- case 'keuangan': return 'payments';
- case 'sosial': return 'group';
- case 'kreativitas': return 'palette';
- default: return 'repeat';
- }
  }
 
  function habitCard(h) {
@@ -2480,17 +2490,7 @@
  const score = Math.round(s.score || 0);
  const isPerfect = score >= 90;
  const isGood = score >= 60;
- const cat = s.category || 'general';
- const catIcon = {
- fitness: 'fitness_center',
- health: 'favorite',
- mindfulness: 'self_improvement',
- productivity: 'bolt',
- learning: 'school',
- finance: 'account_balance_wallet',
- social: 'group',
- general: 'water_drop'
- }[cat] || 'task_alt';
+ const catIcon = getCategoryMaterialIcon(s.category);
 
  return `
  <div class="habit-item w-full rounded-2xl bg-surface-container-low/85 border-2 border-black p-4 flex items-center justify-between shadow-[4px_4px_0_#000] transition-all">

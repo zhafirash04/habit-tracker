@@ -45,6 +45,9 @@ func TestScore_PerfectScore(t *testing.T) {
 	if result.HabitScores[0].Done != 7 {
 		t.Errorf("expected done=7, got %d", result.HabitScores[0].Done)
 	}
+	if result.HabitScores[0].Category != "health" {
+		t.Errorf("expected category='health', got %q", result.HabitScores[0].Category)
+	}
 }
 
 // TestScore_ZeroScore verifies 0% score when no days are done.

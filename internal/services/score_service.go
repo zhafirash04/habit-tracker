@@ -23,6 +23,7 @@ func NewScoreService(db *gorm.DB) *ScoreService {
 type HabitScore struct {
 	HabitID   uint    `json:"habit_id"`
 	HabitName string  `json:"habit_name"`
+	Category  string  `json:"category"`
 	Score     float64 `json:"score"`      // 0-100
 	Done      int     `json:"done"`       // days completed
 	Total     int     `json:"total_days"` // total days in range
@@ -83,6 +84,7 @@ func (s *ScoreService) CalculateForRange(userID uint, startDate, endDate time.Ti
 		scores = append(scores, HabitScore{
 			HabitID:   habit.ID,
 			HabitName: habit.Name,
+			Category:  habit.Category,
 			Score:     math.Round(score*100) / 100,
 			Done:      int(doneCount),
 			Total:     totalDays,
@@ -150,6 +152,7 @@ func (s *ScoreService) Calculate(userID uint, days int) (*OverallScore, error) {
 		scores = append(scores, HabitScore{
 			HabitID:   habit.ID,
 			HabitName: habit.Name,
+			Category:  habit.Category,
 			Score:     math.Round(score*100) / 100,
 			Done:      int(doneCount),
 			Total:     totalDays,
