@@ -1364,7 +1364,8 @@
 
  try {
  const res = await API.checkin(id);
- toast('Habit berhasil dicheckin!');
+ const xpEarned = res?.data?.xp_earned ?? 10;
+ toast(`Habit berhasil dicheckin! +${xpEarned} XP`);
  if (res.data) {
  if (habitObj) habitObj.current_streak = res.data.current_streak;
  if (card) {
@@ -2270,9 +2271,10 @@
 
  // Concrete completion sentence (replaces abstract score ring)
  const activeDays = rawDays.filter(d => d.date <= todayStr);
+ const activeDaysCount = activeDays.filter(d => (d.completed || 0) > 0 || (d.rate || 0) > 0).length;
  const fullDaysCount = activeDays.filter(d => (d.rate || 0) >= 100).length;
  const scoreSentence = activeDays.length > 0
- ? `${fullDaysCount} dari ${activeDays.length} hari kamu selesaikan semua habit`
+ ? `${activeDaysCount} dari ${activeDays.length} hari kamu aktif · ${fullDaysCount} hari semua habit selesai`
  : 'Belum ada hari aktif pada periode ini';
 
  // Trend summary calculation across active days
@@ -2391,7 +2393,7 @@
 
  <!-- 1. Consistency Summary -->
  <div class="w-full rounded-2xl bg-white border-[3px] border-black p-5 shadow-[4px_4px_0_#000]">
- <p class="text-2xl font-black text-black leading-tight">${scoreSentence}.</p>
+ <p class="text-2xl font-black text-black leading-tight">${scoreSentence}</p>
  <p class="text-sm text-black/60 mt-1">${roundedScore}% rata-rata penyelesaian pada periode ini</p>
  </div>
 
@@ -2500,7 +2502,7 @@
  <div class="flex items-center gap-2 mt-0.5">
  <span class="font-label-sm text-label-sm ${isPerfect ? 'text-secondary' : 'text-primary'} font-bold">${score}% Selesai</span>
  <span class="w-1 h-1 rounded-full bg-outline"></span>
- <span class="font-label-sm text-label-sm text-on-surface-variant">${s.done ?? 0}/${s.total ?? 7} check-in</span>
+ <span class="font-label-sm text-label-sm text-on-surface-variant">${s.done ?? 0}/${s.total_days ?? s.total ?? 7} check-in</span>
  </div>
  </div>
  </div>
@@ -2581,21 +2583,23 @@
  }
 
  let maxStreak = 0;
+ let maxCurrentStreak = 0;
  let totalHabits = 0;
  try {
  const habitsRes = await API.getHabits();
  const habits = habitsRes?.data || [];
  totalHabits = habits.length;
  habits.forEach(h => {
- const cs = h.streak?.current_streak || 0;
- const ls = h.streak?.longest_streak || 0;
+ const cs = h.current_streak ?? h.streak?.current_streak ?? 0;
+ const ls = h.longest_streak ?? h.streak?.longest_streak ?? 0;
+ if (cs > maxCurrentStreak) maxCurrentStreak = cs;
  if (cs > maxStreak) maxStreak = cs;
  if (ls > maxStreak) maxStreak = ls;
  });
  } catch {}
 
  const totalCheckins = stats?.total_checkins ?? 0;
- const currentStreak = stats?.current_streak ?? 0;
+ const currentStreak = stats?.current_streak ?? maxCurrentStreak;
  const longestStreak = stats?.longest_streak ?? maxStreak;
  const activeHabitsCount = stats?.active_habits ?? totalHabits;
  const consistencyScore = stats?.consistency_score ?? 0;

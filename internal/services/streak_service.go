@@ -48,6 +48,7 @@ type CheckinResult struct {
 	CurrentStreak int        `json:"current_streak"`
 	LongestStreak int        `json:"longest_streak"`
 	CompletedAt   *time.Time `json:"completed_at"`
+	XPEarned      int        `json:"xp_earned"`
 }
 
 // Checkin performs the full check-in logic inside a database transaction:
@@ -146,6 +147,7 @@ func (s *StreakService) Checkin(userID, habitID uint, note *string) (*CheckinRes
 			CurrentStreak: streak.CurrentStreak,
 			LongestStreak: streak.LongestStreak,
 			CompletedAt:   &now,
+			XPEarned:      10,
 		}
 
 		return nil

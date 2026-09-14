@@ -67,22 +67,20 @@ func Init(cfg *config.Config) {
 func seedDemoDataIfEmpty() {
 	var demoUser models.User
 	DB.Where("email = ?", "demo@habitflow.app").First(&demoUser)
-	if demoUser.ID > 0 {
-		return
-	}
+	if demoUser.ID == 0 {
+		hash, err := bcrypt.GenerateFromPassword([]byte("demo1234"), bcrypt.DefaultCost)
+		if err != nil {
+			return
+		}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte("demo1234"), bcrypt.DefaultCost)
-	if err != nil {
-		return
-	}
-
-	demoUser = models.User{
-		Name:         "Demo User",
-		Email:        "demo@habitflow.app",
-		PasswordHash: string(hash),
-	}
-	if err := DB.Create(&demoUser).Error; err != nil {
-		return
+		demoUser = models.User{
+			Name:         "Demo User",
+			Email:        "demo@habitflow.app",
+			PasswordHash: string(hash),
+		}
+		if err := DB.Create(&demoUser).Error; err != nil {
+			return
+		}
 	}
 
 	now := time.Now()
@@ -105,38 +103,57 @@ func seedDemoDataIfEmpty() {
 	}
 
 	for _, h := range habits {
-		habit := models.Habit{
-			UserID:   demoUser.ID,
-			Name:     h.name,
-			Category: h.category,
-			IsActive: true,
-		}
-		if err := DB.Create(&habit).Error; err != nil {
-			continue
-		}
-
-		lastDoneDate := h.lastDone
-		streak := models.Streak{
-			HabitID:       habit.ID,
-			CurrentStreak: h.streak,
-			LongestStreak: h.longest,
-			LastDoneDate:  &lastDoneDate,
-		}
-		DB.Create(&streak)
-
-		if h.doneToday {
-			completedAt := now
-			note := "Konsisten hari ini!"
-			logEntry := models.HabitLog{
-				HabitID:     habit.ID,
-				UserID:      demoUser.ID,
-				Date:        today,
-				IsDone:      true,
-				Note:        &note,
-				CompletedAt: &completedAt,
+		var habit models.Habit
+		DB.Where("user_id = ? AND name = ?", demoUser.ID, h.name).First(&habit)
+		if habit.ID == 0 {
+			habit = models.Habit{
+				UserID:   demoUser.ID,
+				Name:     h.name,
+				Category: h.category,
+				IsActive: true,
 			}
-			DB.Create(&logEntry)
+			if err := DB.Create(&habit).Error; err != nil {
+				continue
+			}
+		}
+
+		var streak models.Streak
+		DB.Where("habit_id = ?", habit.ID).First(&streak)
+		if streak.ID == 0 {
+			lastDoneDate := h.lastDone
+			streak = models.Streak{
+				HabitID:       habit.ID,
+				CurrentStreak: h.streak,
+				LongestStreak: h.longest,
+				LastDoneDate:  &lastDoneDate,
+			}
+			DB.Create(&streak)
+		}
+
+		// Seed missing historical habit_logs matching the streak
+		startOffset := 0
+		if !h.doneToday {
+			startOffset = 1
+		}
+		for i := 0; i < h.streak; i++ {
+			offset := startOffset + i
+			targetDate := now.AddDate(0, 0, -offset).Format("2006-01-02")
+
+			var existingLog models.HabitLog
+			if err := DB.Where("habit_id = ? AND date = ?", habit.ID, targetDate).First(&existingLog).Error; err != nil {
+				completedAt := now.AddDate(0, 0, -offset)
+				note := "Konsisten!"
+				logEntry := models.HabitLog{
+					HabitID:     habit.ID,
+					UserID:      demoUser.ID,
+					Date:        targetDate,
+					IsDone:      true,
+					Note:        &note,
+					CompletedAt: &completedAt,
+				}
+				DB.Create(&logEntry)
+			}
 		}
 	}
-	log.Println("Seeded demo account (demo@habitflow.app / demo1234) with sample habits")
+	log.Println("Seeded demo account (demo@habitflow.app / demo1234) with sample habits and missing logs")
 }
