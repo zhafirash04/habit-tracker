@@ -270,13 +270,13 @@ func (s *ReportService) GetUserStats(userID uint) (*UserStats, error) {
 		{1, "Pemula Bersemangat", 0, 150},
 		{2, "Pencari Ritme", 150, 400},
 		{3, "Pembangun Kebiasaan", 400, 800},
-		{4, "Penjaga Momentum", 800, 1500},
-		{5, "Ksatria Disiplin", 1500, 2500},
-		{6, "Master Kebiasaan", 2500, 4000},
-		{7, "Titan Konsistensi", 4000, 6000},
-		{8, "Legenda Disiplin", 6000, 8500},
-		{9, "Grandmaster Flow", 8500, 12000},
-		{10, "Dewa Kebiasaan", 12000, 12000},
+		{4, "Penjaga Momentum", 800, 1400},
+		{5, "Ksatria Disiplin", 1400, 2200},
+		{6, "Master Kebiasaan", 2200, 3200},
+		{7, "Titan Konsistensi", 3200, 4400},
+		{8, "Legenda Disiplin", 4400, 5800},
+		{9, "Grandmaster Flow", 5800, 7500},
+		{10, "Dewa Kebiasaan", 7500, 7500},
 	}
 
 	level := 1

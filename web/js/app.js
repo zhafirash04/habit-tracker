@@ -221,6 +221,300 @@
  default: return 'task_alt';
  }
  }
+ const LEVEL_CONFIG = [
+ {
+ level: 1,
+ title: 'Pemula Bersemangat',
+ minXP: 0,
+ icon: 'eco',
+ bgColor: '#D1FAE5',
+ textColor: '#064E3B',
+ accentColor: '#10B981',
+ badgeBg: 'bg-[#D1FAE5]',
+ badgeText: 'text-[#064E3B]',
+ desc: 'Benih pertama yang baru bertunas di tanah kebiasaan.'
+ },
+ {
+ level: 2,
+ title: 'Pencari Ritme',
+ minXP: 150,
+ icon: 'graphic_eq',
+ bgColor: '#BAE6FD',
+ textColor: '#0C4A6E',
+ accentColor: '#0EA5E9',
+ badgeBg: 'bg-[#BAE6FD]',
+ badgeText: 'text-[#0C4A6E]',
+ desc: 'Mulai menemukan tempo dan ketukan harian yang pas.'
+ },
+ {
+ level: 3,
+ title: 'Pembangun Kebiasaan',
+ minXP: 400,
+ icon: 'architecture',
+ bgColor: '#FDE68A',
+ textColor: '#78350F',
+ accentColor: '#F59E0B',
+ badgeBg: 'bg-[#FDE68A]',
+ badgeText: 'text-[#78350F]',
+ desc: 'Menyusun bata demi bata fondasi rutinitas yang kokoh.'
+ },
+ {
+ level: 4,
+ title: 'Penjaga Momentum',
+ minXP: 800,
+ icon: 'speed',
+ bgColor: '#FED7AA',
+ textColor: '#7C2D12',
+ accentColor: '#F97316',
+ badgeBg: 'bg-[#FED7AA]',
+ badgeText: 'text-[#7C2D12]',
+ desc: 'Roda inersia sudah berputar kencang dan sulit dihentikan.'
+ },
+ {
+ level: 5,
+ title: 'Ksatria Disiplin',
+ minXP: 1400,
+ icon: 'shield',
+ bgColor: '#FECDD3',
+ textColor: '#881337',
+ accentColor: '#F43F5E',
+ badgeBg: 'bg-[#FECDD3]',
+ badgeText: 'text-[#881337]',
+ desc: 'Mampu menepis distraksi dan rasa malas harian dengan tangguh.'
+ },
+ {
+ level: 6,
+ title: 'Master Kebiasaan',
+ minXP: 2200,
+ icon: 'workspace_premium',
+ bgColor: '#2ec2b3',
+ textColor: '#00201d',
+ accentColor: '#14b8a6',
+ badgeBg: 'bg-[#2ec2b3]',
+ badgeText: 'text-[#00201d]',
+ desc: 'Menguasai seni konsistensi jangka panjang tanpa beban.'
+ },
+ {
+ level: 7,
+ title: 'Titan Konsistensi',
+ minXP: 3200,
+ icon: 'fort',
+ bgColor: '#DDD6FE',
+ textColor: '#4C1D95',
+ accentColor: '#8B5CF6',
+ badgeBg: 'bg-[#DDD6FE]',
+ badgeText: 'text-[#4C1D95]',
+ desc: 'Konsistensi kokoh tak tergoyahkan layaknya benteng pertahanan.'
+ },
+ {
+ level: 8,
+ title: 'Legenda Disiplin',
+ minXP: 4400,
+ icon: 'crown',
+ bgColor: '#C7D2FE',
+ textColor: '#312E81',
+ accentColor: '#6366F1',
+ badgeBg: 'bg-[#C7D2FE]',
+ badgeText: 'text-[#312E81]',
+ desc: 'Disiplin sudah melekat menjadi identitas alami dirimu.'
+ },
+ {
+ level: 9,
+ title: 'Grandmaster Flow',
+ minXP: 5800,
+ icon: 'all_inclusive',
+ bgColor: '#F5D0FE',
+ textColor: '#701A75',
+ accentColor: '#D946EF',
+ badgeBg: 'bg-[#F5D0FE]',
+ badgeText: 'text-[#701A75]',
+ desc: 'Mencapai kondisi flow sempurna tanpa gesekan psikologis.'
+ },
+ {
+ level: 10,
+ title: 'Dewa Kebiasaan',
+ minXP: 7500,
+ icon: 'sunny',
+ bgColor: '#FFD02F',
+ textColor: '#451A03',
+ accentColor: '#EAB308',
+ badgeBg: 'bg-[#FFD02F]',
+ badgeText: 'text-[#451A03]',
+ desc: 'Puncak tertinggi penguasaan diri dan inspirasi bagi sekitar.'
+ }
+ ];
+
+ function getLevelConfig(lvl) {
+ const num = Math.max(1, Math.min(10, parseInt(lvl, 10) || 1));
+ return LEVEL_CONFIG[num - 1] || LEVEL_CONFIG[0];
+ }
+
+ function showLevelRoadmapModal(stats) {
+ const currentLevel = stats?.level || 1;
+ const totalXP = stats?.total_xp || 0;
+ const currentTier = getLevelConfig(currentLevel);
+ const previouslyFocused = document.activeElement;
+
+ const overlay = document.createElement('div');
+ overlay.className = 'fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto';
+
+ const levelsHtml = LEVEL_CONFIG.map((tier) => {
+ const isCurrent = tier.level === currentLevel;
+ const isCompleted = tier.level < currentLevel;
+ const isLocked = tier.level > currentLevel;
+ const xpNeeded = tier.minXP - totalXP;
+
+ let cardBg = tier.bgColor;
+ let textCol = tier.textColor;
+ let borderStyle = 'border-2 border-black shadow-[3px_3px_0_#000]';
+ let statusBadge = '';
+
+ if (isCurrent) {
+ borderStyle = 'border-[3px] border-black shadow-[5px_5px_0_#000] ring-2 ring-black/20';
+ statusBadge = `
+ <div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black text-white text-[11px] font-bold uppercase tracking-wider">
+ <span class="material-symbols-outlined text-xs text-[#FFD02F] animate-pulse">star</span>
+ Level Kamu Saat Ini
+ </div>`;
+ } else if (isCompleted) {
+ statusBadge = `
+ <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/90 border border-black text-black text-[11px] font-bold">
+ <span class="material-symbols-outlined text-xs text-emerald-600">verified</span>
+ Tercapai
+ </div>`;
+ } else {
+ cardBg = '#F3F4F6';
+ textCol = '#6B7280';
+ borderStyle = 'border-2 border-black/30 opacity-70 grayscale';
+ statusBadge = `
+ <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/5 text-gray-600 text-[11px] font-semibold">
+ <span class="material-symbols-outlined text-xs">lock</span>
+ Butuh ${xpNeeded > 0 ? xpNeeded.toLocaleString('id-ID') : 0} XP lagi
+ </div>`;
+ }
+
+ return `
+ <div class="relative rounded-xl p-3.5 flex flex-col gap-2 transition-all"
+ style="background-color: ${cardBg}; ${borderStyle}">
+ <div class="flex items-center justify-between gap-2">
+ <div class="flex items-center gap-2.5">
+ <div class="w-10 h-10 rounded-lg border-2 border-black flex items-center justify-center shrink-0 shadow-[2px_2px_0_#000]"
+ style="background-color: ${isLocked ? '#E5E7EB' : tier.bgColor}; color: ${isLocked ? '#9CA3AF' : tier.textColor};">
+ <span class="material-symbols-outlined text-xl" style="font-variation-settings: 'FILL' 1;">${tier.icon}</span>
+ </div>
+ <div>
+ <div class="flex items-center gap-1.5">
+ <span class="text-xs font-black px-1.5 py-0.2 rounded border border-black bg-white text-black">Lv.${tier.level}</span>
+ <h4 class="font-bold text-sm leading-snug" style="color: ${textCol}">${escapeHtml(tier.title)}</h4>
+ </div>
+ <p class="text-[11px] text-black/60 font-medium">${tier.minXP.toLocaleString('id-ID')} XP minimal</p>
+ </div>
+ </div>
+ <div>
+ ${statusBadge}
+ </div>
+ </div>
+ <p class="text-xs text-black/75 pl-0.5 leading-relaxed">${escapeHtml(tier.desc)}</p>
+ ${isCurrent ? `
+ <div class="mt-1 pt-2 border-t border-black/20">
+ <div class="flex items-center justify-between text-[11px] font-bold text-black mb-1">
+ <span>Progres menuju level berikutnya</span>
+ <span>${stats?.current_level_xp || 0} / ${stats?.next_level_xp || 0} XP (${stats?.level_progress_pct || 0}%)</span>
+ </div>
+ <div class="w-full h-2.5 rounded-full bg-white/70 border border-black overflow-hidden p-0.5">
+ <div class="h-full rounded-full bg-black transition-all" style="width: ${stats?.level_progress_pct || 0}%;"></div>
+ </div>
+ </div>` : ''}
+ </div>
+ `;
+ }).join('');
+
+ overlay.innerHTML = `
+ <div role="dialog" aria-modal="true" aria-labelledby="roadmap-title"
+ class="w-full max-w-lg bg-surface border-[3px] border-black rounded-2xl shadow-[8px_8px_0_#000] p-4 sm:p-6 my-auto max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-200">
+ <!-- Header -->
+ <div class="flex items-start justify-between gap-3 pb-3 border-b-2 border-black">
+ <div>
+ <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#FFD02F] border border-black text-black text-[11px] font-black uppercase tracking-wider mb-1">
+ <span class="material-symbols-outlined text-xs">workspace_premium</span>
+ Roadmap 10 Level & Gelar
+ </div>
+ <h2 id="roadmap-title" class="font-headline-sm text-lg sm:text-xl font-black text-black leading-tight">Tangga Disiplin HabitFlow</h2>
+ <p class="text-xs text-black/60 mt-0.5">Setiap check-in, streak, dan konsistensi memberimu XP untuk naik level.</p>
+ </div>
+ <button type="button" id="btn-close-roadmap"
+ class="w-8 h-8 rounded-lg bg-white border-2 border-black flex items-center justify-center text-black shadow-[2px_2px_0_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all cursor-pointer shrink-0"
+ aria-label="Tutup Roadmap">
+ <span class="material-symbols-outlined text-lg">close</span>
+ </button>
+ </div>
+
+ <!-- Current User Summary Banner -->
+ <div class="my-3 p-3 rounded-xl border-2 border-black flex items-center justify-between gap-2 shadow-[3px_3px_0_#000]"
+ style="background-color: ${currentTier.bgColor}; color: ${currentTier.textColor};">
+ <div class="flex items-center gap-2.5">
+ <div class="w-10 h-10 rounded-lg border-2 border-black flex items-center justify-center bg-white text-black shadow-[2px_2px_0_#000]">
+ <span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">${currentTier.icon}</span>
+ </div>
+ <div>
+ <span class="text-[11px] uppercase tracking-wider font-extrabold text-black/60">Gelar Kamu Saat Ini</span>
+ <h3 class="font-black text-sm sm:text-base leading-tight">Lv. ${currentLevel} • ${escapeHtml(currentTier.title)}</h3>
+ </div>
+ </div>
+ <div class="text-right">
+ <span class="text-[11px] uppercase tracking-wider font-extrabold text-black/60">Total XP</span>
+ <div class="font-black text-sm sm:text-base text-black bg-white px-2 py-0.5 rounded border border-black shadow-[1px_1px_0_#000]">
+ ${totalXP.toLocaleString('id-ID')} XP
+ </div>
+ </div>
+ </div>
+
+ <!-- Scrollable Level List -->
+ <div class="flex-1 overflow-y-auto pr-1 flex flex-col gap-2.5 py-1">
+ ${levelsHtml}
+ </div>
+
+ <!-- Footer note -->
+ <div class="mt-3 pt-3 border-t-2 border-black flex items-center justify-between text-xs text-black/60">
+ <span>Capai Lv. 10 untuk gelar Dewa Kebiasaan.</span>
+ <button type="button" id="btn-close-roadmap-footer"
+ class="px-3.5 py-1.5 rounded-lg bg-black text-white font-bold text-xs shadow-[2px_2px_0_#000] hover:bg-neutral-800 transition-all cursor-pointer">
+ Tutup
+ </button>
+ </div>
+ </div>
+ `;
+
+ function dismiss() {
+ document.removeEventListener('keydown', onKey);
+ overlay.remove();
+ if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+ previouslyFocused.focus();
+ }
+ }
+
+ function onKey(e) {
+ if (e.key === 'Escape') {
+ e.preventDefault();
+ dismiss();
+ }
+ }
+
+ overlay.addEventListener('click', (e) => {
+ if (e.target === overlay) dismiss();
+ });
+
+ document.addEventListener('keydown', onKey);
+ document.body.appendChild(overlay);
+
+ const closeBtn = overlay.querySelector('#btn-close-roadmap');
+ if (closeBtn) closeBtn.onclick = dismiss;
+ const footerCloseBtn = overlay.querySelector('#btn-close-roadmap-footer');
+ if (footerCloseBtn) footerCloseBtn.onclick = dismiss;
+
+ if (closeBtn) closeBtn.focus();
+ }
+
  function categorySVG(cat) {
  const svgs = {
  health: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>',
@@ -2607,6 +2901,7 @@
  const totalXP = stats?.total_xp ?? 0;
  const level = stats?.level ?? 1;
  const levelTitle = stats?.level_title ?? 'Pemula Bersemangat';
+ const currentTier = getLevelConfig(level);
  const currentLevelXP = stats?.current_level_xp ?? 0;
  const nextLevelXP = stats?.next_level_xp ?? 150;
  const levelProgressPct = stats?.level_progress_pct ?? 0;
@@ -2651,11 +2946,20 @@
  <span class="material-symbols-outlined text-primary text-lg" style="font-variation-settings: 'FILL' 1;">verified</span>
  </div>
  <p class="font-body-sm text-body-sm text-on-surface-variant truncate">${escapeHtml(user?.email || 'pengguna@habitflow.id')}</p>
- <!-- Level Tier Badge -->
- <div class="mt-2.5 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-primary/20 border-2 border-black self-start">
- <span class="material-symbols-outlined text-secondary text-base animate-pulse">military_tech</span>
- <span class="font-label-md text-label-md text-secondary-fixed font-bold tracking-wide">Lv. ${level} • ${escapeHtml(levelTitle)}</span>
+ <!-- Level Tier Badge Button -->
+ <button type="button" id="btn-open-roadmap"
+ class="mt-2.5 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl border-2 border-black shadow-[3px_3px_0_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[1px_1px_0_#000] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all cursor-pointer self-start group text-left"
+ style="background-color: ${currentTier.bgColor}; color: ${currentTier.textColor};"
+ title="Ketuk untuk melihat Roadmap 10 Level & Gelar">
+ <span class="w-6 h-6 rounded-md bg-white border border-black flex items-center justify-center text-black shrink-0 shadow-[1px_1px_0_#000]">
+ <span class="material-symbols-outlined text-base" style="font-variation-settings: 'FILL' 1;">${currentTier.icon}</span>
+ </span>
+ <div class="flex items-center gap-1.5">
+ <span class="text-[10px] font-black px-1.5 py-0.2 rounded bg-black text-white leading-tight">Lv. ${level}</span>
+ <span class="font-bold text-xs sm:text-sm tracking-tight leading-tight">${escapeHtml(levelTitle)}</span>
  </div>
+ <span class="material-symbols-outlined text-sm text-black/60 group-hover:translate-x-0.5 transition-transform ml-1">arrow_forward</span>
+ </button>
  </div>
  </div>
 
@@ -2772,35 +3076,26 @@
  <span class="material-symbols-outlined transition-transform duration-300 group-open:rotate-180 text-primary text-lg">expand_more</span>
  </summary>
  <div class="mt-3.5 pt-3 border-t-2 border-black grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
- ${[
- { lv: 1, title: 'Pemula Bersemangat', xp: '0 - 149 XP' },
- { lv: 2, title: 'Pencari Ritme', xp: '150 - 399 XP' },
- { lv: 3, title: 'Pembangun Kebiasaan', xp: '400 - 799 XP' },
- { lv: 4, title: 'Penjaga Momentum', xp: '800 - 1.499 XP' },
- { lv: 5, title: 'Ksatria Disiplin', xp: '1.500 - 2.499 XP' },
- { lv: 6, title: 'Master Kebiasaan', xp: '2.500 - 3.999 XP' },
- { lv: 7, title: 'Titan Konsistensi', xp: '4.000 - 5.999 XP' },
- { lv: 8, title: 'Legenda Disiplin', xp: '6.000 - 8.499 XP' },
- { lv: 9, title: 'Grandmaster Flow', xp: '8.500 - 11.999 XP' },
- { lv: 10, title: 'Dewa Kebiasaan', xp: '12.000+ XP' }
- ].map(tier => {
- const isCurrent = tier.lv === level;
+ ${LEVEL_CONFIG.map((tier, idx) => {
+ const isCurrent = tier.level === level;
+ const nextTier = LEVEL_CONFIG[idx + 1];
+ const xpRangeStr = nextTier ? `${tier.minXP.toLocaleString('id-ID')} - ${(nextTier.minXP - 1).toLocaleString('id-ID')} XP` : `${tier.minXP.toLocaleString('id-ID')}+ XP`;
  return `
  <div class="flex items-center justify-between p-2 rounded-xl ${
  isCurrent
  ? 'bg-secondary-container/20 border-2 border-black text-secondary font-bold shadow-none'
- : tier.lv < level
+ : tier.level < level
  ? 'bg-surface-container-high/40 text-on-surface-variant'
  : 'bg-surface-container-highest/20 text-outline'
  }">
  <div class="flex items-center gap-2">
  <span class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${isCurrent ? 'bg-secondary text-surface-container-lowest' : 'bg-surface-container-high text-outline'}">
- ${tier.lv}
+ ${tier.level}
  </span>
- <span>${tier.title}</span>
+ <span>${escapeHtml(tier.title)}</span>
  </div>
  <div class="flex items-center gap-1.5">
- <span class="text-[11px] font-normal ${isCurrent ? 'text-secondary-fixed' : 'text-outline'}">${tier.xp}</span>
+ <span class="text-[11px] font-normal ${isCurrent ? 'text-secondary-fixed' : 'text-outline'}">${xpRangeStr}</span>
  ${isCurrent ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-secondary text-surface-container-lowest font-bold">Saat Ini</span>' : ''}
  </div>
  </div>`;
@@ -3010,6 +3305,14 @@
  app().innerHTML = appShell('settings', headerHTML, contentHTML, { fab: false });
 
  // Event Bindings
+ // Level Roadmap Modal
+ const btnRoadmap = $('#btn-open-roadmap');
+ if (btnRoadmap) {
+  btnRoadmap.onclick = () => {
+   showLevelRoadmapModal(stats);
+  };
+ }
+
  $('#btn-logout').onclick = async () => {
  if (!(await confirmDialog({ title: 'Keluar dari Akun', message: 'Yakin ingin keluar? Kamu perlu masuk lagi untuk melanjutkan.', confirmLabel: 'Keluar', destructive: false }))) return;
  await API.logout();

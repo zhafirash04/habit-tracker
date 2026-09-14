@@ -131,6 +131,39 @@ func TestGetUserStats_GamificationLevelsAndBadges(t *testing.T) {
 	}
 }
 
+func TestGetUserStats_LevelThresholds(t *testing.T) {
+	db := setupTestDB(t)
+	scoreSvc := NewScoreService(db)
+	insightSvc := NewInsightService(db)
+	svc := NewReportService(db, scoreSvc, insightSvc)
+
+	user := models.User{Name: "Maya Pratama", Email: "maya_test@test.com", PasswordHash: "hash"}
+	db.Create(&user)
+	h := models.Habit{UserID: user.ID, Name: "Air", Category: "health", IsActive: true}
+	db.Create(&h)
+	db.Create(&models.Streak{HabitID: h.ID, CurrentStreak: 1, LongestStreak: 6})
+
+	for i := 0; i < 34; i++ {
+		date := time.Now().AddDate(0, 0, -i).Format("2006-01-02")
+		db.Create(&models.HabitLog{HabitID: h.ID, UserID: user.ID, Date: date, IsDone: true})
+	}
+
+	stats, err := svc.GetUserStats(user.ID)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if stats.Level != 4 {
+		t.Errorf("expected level 4, got %d", stats.Level)
+	}
+	if stats.LevelTitle != "Penjaga Momentum" {
+		t.Errorf("expected title 'Penjaga Momentum', got %q", stats.LevelTitle)
+	}
+	if stats.NextLevelXP != 600 {
+		t.Errorf("expected NextLevelXP 600, got %d", stats.NextLevelXP)
+	}
+}
+
 func TestScore_CalculateForRange(t *testing.T) {
 	db := setupTestDB(t)
 	scoreSvc := NewScoreService(db)
