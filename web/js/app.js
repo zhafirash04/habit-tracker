@@ -1588,12 +1588,13 @@
  </div>
  </div>
  </div>
- <!-- Bioluminescent Switch Button for Active/Archive Toggle -->
- <button type="button" aria-checked="${h.is_active ? 'true' : 'false'}" aria-label="Status kebiasaan ${escapeHtml(h.name)}" class="habit-toggle-status relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full p-0.5 ${h.is_active ? 'bg-primary border-2 border-black' : 'bg-surface-container-highest border-2 border-black'} transition-all duration-200" role="switch" data-id="${h.id}">
- <span class="toggle-thumb pointer-events-none inline-block h-5 w-5 transform ${h.is_active ? 'translate-x-5 bg-white text-primary-container border-2 border-black' : 'translate-x-0 bg-black/30 text-black border-2 border-black'} rounded-full transition-transform duration-200 flex items-center justify-center font-bold">
- <span class="material-symbols-outlined text-xs">${h.is_active ? 'check' : 'close'}</span>
- </span>
+ <!-- Switch Button for Active/Archive Toggle with status label -->
+ <div class="flex items-center gap-2 shrink-0">
+ <span class="text-xs font-bold ${h.is_active ? 'text-on-surface' : 'text-on-surface-variant'}">${h.is_active ? 'Aktif' : 'Diarsipkan'}</span>
+ <button type="button" aria-checked="${h.is_active ? 'true' : 'false'}" aria-label="Status kebiasaan ${escapeHtml(h.name)}" class="habit-toggle-status relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full p-0.5 ${h.is_active ? 'bg-secondary border-2 border-black' : 'bg-surface-container-highest border-2 border-black'} transition-all duration-200" role="switch" data-id="${h.id}">
+ <span class="toggle-thumb pointer-events-none inline-block h-5 w-5 transform ${h.is_active ? 'translate-x-5' : 'translate-x-0'} rounded-full bg-white border-2 border-black shadow-sm transition-transform duration-200"></span>
  </button>
+ </div>
  </div>
 
  <!-- Milestone & Streak Details -->
