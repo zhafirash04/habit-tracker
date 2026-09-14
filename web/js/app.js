@@ -2264,24 +2264,18 @@
  const habitScores = r.score?.habit_scores || [];
  const roundedScore = Math.round(overallScore);
 
- const scoreTitle = roundedScore >= 80 ? 'Skor Konsistensi Prima!' : roundedScore >= 50 ? 'Momentum Mulai Terbentuk!' : 'Ayo Bangun Momentum Baru!';
- const scoreIcon = roundedScore >= 80 ? 'star' : roundedScore >= 50 ? 'bolt' : 'eco';
- const scoreDesc = roundedScore >= 80
- ? 'Kamu mempertahankan tingkat konsistensi di atas 80% pada periode ini. Ritme ini sangat solid untuk membentuk identitas baru.'
- : roundedScore >= 50
- ? 'Konsistensimu berjalan cukup baik. Satu atau dua check-in tambahan akan menguncinya jadi kebiasaan otomatis.'
- : 'Setiap hari adalah peluang baru. Fokus pada satu kebiasaan termudah untuk menyalakan kembali streak harian.';
-
- // Circumference for r=66: 2 * Math.PI * 66 ≈ 414.69
- const circ = 414.69;
- const arcOffset = Math.max(0, circ - (overallScore / 100) * circ);
-
  // Raw days from backend API
  const rawDays = r.daily_breakdown || [];
  const todayStr = dateStr(new Date());
 
- // Trend summary calculation across active days
+ // Concrete completion sentence (replaces abstract score ring)
  const activeDays = rawDays.filter(d => d.date <= todayStr);
+ const fullDaysCount = activeDays.filter(d => (d.rate || 0) >= 100).length;
+ const scoreSentence = activeDays.length > 0
+ ? `${fullDaysCount} dari ${activeDays.length} hari kamu selesaikan semua habit`
+ : 'Belum ada hari aktif pada periode ini';
+
+ // Trend summary calculation across active days
  let trendSummary = {
  badge: 'Konsistensi Stabil',
  icon: 'trending_flat',
@@ -2296,15 +2290,18 @@
  const avgSecond = secondHalf.reduce((acc, c) => acc + (c.rate || 0), 0) / (secondHalf.length || 1);
  const diff = Math.round(avgSecond - avgFirst);
 
+ const worstHabit = habitScores.length > 0 ? habitScores.reduce((a, b) => ((a.score || 0) <= (b.score || 0) ? a : b), habitScores[0]) : null;
  if (diff >= 5) {
  trendSummary = {
- badge: `Tren Meningkat (+${diff}%)`,
+ badge: `Meningkat +${diff}%`,
  icon: 'trending_up',
  cls: 'bg-[#dcfce7] border-2 border-black text-[#15803d]'
  };
  } else if (diff <= -5) {
+ const dropHabitName = worstHabit ? escapeHtml(worstHabit.habit_name) : '';
+ const dropDetail = dropHabitName ? ` (${dropHabitName} drop)` : '';
  trendSummary = {
- badge: `Tren Menurun (${diff}%)`,
+ badge: `Menurun ${Math.abs(diff)}%${dropDetail}`,
  icon: 'trending_down',
  cls: 'bg-[#ffe0ec] border-2 border-black text-[#db2777]'
  };
@@ -2317,7 +2314,6 @@
  }
  }
 
- const fullDaysCount = rawDays.filter(d => (d.rate || 0) >= 100 && d.date <= todayStr).length;
 
  // Smart AI insight generation
  let aiInsightMessage = `Anda mempertahankan ritme konsistensi sebesar ${roundedScore}%. Pertahankan konsistensi check-in untuk hasil optimal!`;
@@ -2380,14 +2376,6 @@
  let html = `
  <!-- Filter Capsules & Period Bar -->
  <div class="flex flex-col gap-2">
- <div class="flex items-center justify-between text-xs text-on-surface-variant px-1">
- <span class="flex items-center gap-1.5">
- <span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
- <span>Periode: <strong class="text-secondary-fixed">${formatDateShort(r.start_date)} - ${formatDateShort(r.end_date)}</strong></span>
- </span>
- <span class="text-primary font-semibold">${r.total_checkins || 0} Check-in Terdata</span>
- </div>
-
  <div class="flex items-center gap-2 p-1.5 bg-surface-container-lowest/80 rounded-full border-2 border-black ">
  <button id="btn-period-week" type="button" class="flex-1 min-h-11 rounded-full font-label-md text-label-md transition-all duration-200 ${isWeek ? 'bg-primary/20 text-primary font-bold border-2 border-black' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/40'} flex items-center justify-center cursor-pointer">
  Minggu Ini
@@ -2401,48 +2389,10 @@
  </div>
  </div>
 
- <!-- 1. Consistency Score Bioluminescent Radial Dial Card -->
- <div class="relative w-full rounded-2xl sm:rounded-3xl bg-surface-container-low/90 border-2 border-black p-6 flex flex-col items-center justify-center shadow-[4px_4px_0_#000] overflow-hidden">
-
- <div class="relative w-48 h-48 flex items-center justify-center my-2">
- <!-- Gauge backdrop -->
- <div class="absolute inset-4 rounded-full bg-primary-container/20"></div>
- <!-- Radial SVG Gauge -->
- <svg aria-hidden="true" class="w-full h-full transform -rotate-90" viewBox="0 0 160 160">
- <!-- Background Circle -->
- <circle cx="80" cy="80" r="66" fill="none" stroke="#e4dfd0" stroke-width="13" stroke-linecap="round"></circle>
- <!-- Animated Progress Arc -->
- <circle class="transition-all duration-1000 ease-out" cx="80" cy="80" r="66" fill="none" stroke="#2ec2b3" stroke-width="13" stroke-linecap="round"
- stroke-dasharray="414.69" stroke-dashoffset="${arcOffset.toFixed(2)}"></circle>
- </svg>
- <!-- Center Numerical Metric -->
- <div class="absolute flex flex-col items-center justify-center text-center">
- <div class="flex items-baseline justify-center">
- <span class="font-metric-display text-metric-display text-primary drop-shadow-none leading-none">${roundedScore}</span>
- <span class="font-headline-sm text-headline-sm text-on-surface-variant font-bold ml-1">/100</span>
- </div>
- <span class="font-label-sm text-label-sm text-secondary tracking-wider uppercase font-bold mt-1">Skor Indeks</span>
- </div>
- </div>
-
- <!-- Motivational Message -->
- <div class="flex items-center gap-1.5 mt-2">
- <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">${scoreTitle}</h3>
- <span class="material-symbols-outlined text-xl text-primary">${scoreIcon}</span>
- </div>
- <p class="text-xs text-on-surface-variant text-center max-w-md mt-1 leading-relaxed">${scoreDesc}</p>
-
- <!-- Sub-stats Pill -->
- <div class="mt-4 flex items-center gap-2 bg-surface-container-high/80 border-2 border-black px-4 py-1.5 rounded-full shadow-none">
- <div class="flex items-center text-secondary font-label-md text-label-md font-bold">
- <span class="material-symbols-outlined text-base mr-0.5">trending_up</span>
- <span>${r.total_checkins || 0} Check-in</span>
- </div>
- <span class="w-1 h-1 rounded-full bg-outline"></span>
- <span class="font-label-md text-label-md text-on-surface-variant">${r.total_habits || 0} Kebiasaan</span>
- <span class="w-1 h-1 rounded-full bg-outline"></span>
- <span class="font-label-md text-label-md text-primary font-bold">${roundedScore}% Berhasil</span>
- </div>
+ <!-- 1. Consistency Summary -->
+ <div class="w-full rounded-2xl bg-white border-[3px] border-black p-5 shadow-[4px_4px_0_#000]">
+ <p class="text-2xl font-black text-black leading-tight">${scoreSentence}.</p>
+ <p class="text-sm text-black/60 mt-1">${roundedScore}% rata-rata penyelesaian pada periode ini</p>
  </div>
 
  <!-- 2. Completion Bar Chart with Visible Rates & Trend Deltas -->
@@ -2458,11 +2408,7 @@
  <span class="material-symbols-outlined text-sm leading-none">${trendSummary.icon}</span>
  <span>${trendSummary.badge}</span>
  </div>
- <!-- 100% Days Badge -->
- <div class="flex items-center gap-1 bg-[#ffe8d6] border-2 border-black px-3 py-1 rounded-full text-[#b2410a] text-xs font-bold">
- <span class="material-symbols-outlined text-sm text-tertiary-container animate-pulse">local_fire_department</span>
- <span>${fullDaysCount} Hari 100%</span>
- </div>
+
  </div>
  </div>
 
@@ -2510,31 +2456,10 @@
  }
  </div>
 
- <!-- 3. Smart Insight Card (Bioluminescent AI Insight) -->
- <div class="relative w-full rounded-2xl sm:rounded-3xl bg-surface-container-low/95 border-2 border-black p-5 shadow-[4px_4px_0_#000] overflow-hidden">
- <div class="absolute inset-x-0 top-0 h-1 bg-primary border-b-2 border-black"></div>
-
- <div class="flex items-start gap-3.5">
- <div class="w-12 h-12 rounded-full bg-surface-container-highest border-2 border-black flex items-center justify-center shrink-0 shadow-none">
- <span class="material-symbols-outlined text-secondary text-2xl">auto_awesome</span>
- </div>
- <div class="flex flex-col min-w-0 flex-1">
- <div class="flex items-center gap-2">
- <h4 class="font-label-lg text-label-lg text-secondary-fixed font-bold">Insight Cerdas HabitFlow</h4>
- <span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-primary-container/20 border-2 border-black text-primary font-semibold">AI Analitik</span>
- </div>
- <p class="font-body-sm text-body-sm text-on-surface mt-1.5 leading-relaxed">
- ${aiInsightMessage}
- </p>
- <div class="mt-3 flex items-center justify-between">
- <span class="font-label-sm text-label-sm text-outline">Dianalisis secara adaptif dari data streak</span>
- <button type="button" class="min-h-touch-min px-3 rounded-full bg-surface-container-high hover:bg-surface-bright active:scale-95 text-primary text-label-sm font-label-sm font-bold flex items-center gap-1 transition-all cursor-pointer" onclick="toast('Rekomendasi diterapkan pada pengingat', 'info')">
- <span>Optimalkan Rutinitas</span>
- <span class="material-symbols-outlined text-sm">trending_up</span>
- </button>
- </div>
- </div>
- </div>
+ <!-- 3. Insight -->
+ <div class="w-full rounded-2xl bg-white border-[3px] border-black p-5 shadow-[4px_4px_0_#000]">
+ <p class="text-xs font-bold uppercase tracking-wider text-black/40 mb-1">Catatan</p>
+ <p class="text-sm text-black leading-relaxed">${aiInsightMessage}</p>
  </div>
 
  <!-- 4. Habit Breakdown List (Performa per Kebiasaan) -->
@@ -2548,7 +2473,7 @@
  </div>
 
  <div class="flex flex-col gap-2.5">
- ${habitScores.length > 0 ? habitScores.map(s => {
+ ${habitScores.length > 0 ? [...habitScores].sort((a, b) => (a.score || 0) - (b.score || 0)).map(s => {
  const score = Math.round(s.score || 0);
  const isPerfect = score >= 90;
  const isGood = score >= 60;
@@ -2584,6 +2509,9 @@
  <span class="w-1.5 h-1.5 rounded-full ${isPerfect ? 'bg-secondary shadow-none' : isGood ? 'bg-primary' : 'bg-outline'}"></span>
  <span>${isPerfect ? 'Sempurna' : isGood ? 'Konsisten' : 'Perlu Fokus'}</span>
  </span>
+ <a href="#/habits/${s.habit_id || ''}/edit" class="w-9 h-9 rounded-lg bg-[#FFFDF5] border-2 border-black flex items-center justify-center shadow-[2px_2px_0_#000] hover:translate-x-px hover:translate-y-px hover:shadow-none transition-all" title="Edit pengingat">
+ <span class="material-symbols-outlined text-base">edit_notifications</span>
+ </a>
  </div>
  </div>`;
  }).join('') : `
@@ -2593,10 +2521,7 @@
  </div>`}
  </div>
  </div>
-
- <footer class="pt-6 pb-2 text-center text-outline text-xs">
- <p>© 2026 HabitFlow Tracker • Ditenagai oleh Arsitektur Bioluminescent</p>
- </footer>`;
+`;
 
  content.innerHTML = html;
 
