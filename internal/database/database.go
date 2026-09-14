@@ -62,6 +62,9 @@ func Init(cfg *config.Config) {
 	seedDemoDataIfEmpty()
 
 	log.Println("Database connected and migrated successfully")
+
+	// Seed the demo account
+	SeedDemoAccount()
 }
 
 func seedDemoDataIfEmpty() {

@@ -961,9 +961,32 @@
  <h1 class="text-2xl font-bold tracking-tight text-black">HabitFlow</h1>
  </div>
  <div class="w-full rounded-2xl bg-white p-8 shadow-[4px_4px_0_#000] border-2 border-black">
- <div class="mb-8">
+ <div class="mb-6">
  <h2 class="text-2xl font-bold leading-tight text-black">Masuk ke HabitFlow</h2>
  <p class="mt-2 text-black/60">Silakan masukkan detail akun Anda</p>
+ </div>
+ <div class="mb-6 p-4 rounded-xl border-2 border-black bg-amber-100/70 shadow-[2px_2px_0_#000]">
+ <div class="flex items-center justify-between gap-2 mb-2">
+ <div class="flex items-center gap-1.5 font-bold text-xs text-black">
+ <span class="material-symbols-outlined text-sm">badge</span>
+ <span>Akun Demo</span>
+ </div>
+ <button type="button" id="btn-fill-demo" class="text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-black hover:bg-neutral-100 shadow-[1px_1px_0_#000] cursor-pointer">
+ Gunakan Akun Demo
+ </button>
+ </div>
+ <p class="text-xs text-black/70 mb-2">Coba langsung aplikasi tanpa registrasi:</p>
+ <div class="space-y-1 text-xs font-mono bg-white p-2 rounded border border-black">
+ <div class="flex items-center justify-between">
+ <span class="text-black/60">Email:</span>
+ <span class="font-bold text-black">demo@habitflow.app</span>
+ </div>
+ <div class="flex items-center justify-between">
+ <span class="text-black/60">Password:</span>
+ <span class="font-bold text-black">demo1234</span>
+ </div>
+ </div>
+ <p class="text-[10px] text-black/60 mt-2 leading-relaxed">⚠️ Ini adalah akun demo bersama. Data dapat diubah oleh siapa saja dan akan di-reset secara berkala.</p>
  </div>
  <form id="auth-form" class="space-y-5" novalidate>
  <div class="flex flex-col gap-2">
@@ -1007,6 +1030,13 @@
  btn.setAttribute('aria-label', showing ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
  btn.setAttribute('aria-pressed', showing ? 'true' : 'false');
  };
+ const fillDemoBtn = $('#btn-fill-demo');
+ if (fillDemoBtn) {
+ fillDemoBtn.onclick = () => {
+ $('#f-email').value = 'demo@habitflow.app';
+ $('#f-password').value = 'demo1234';
+ };
+ }
  $('#auth-form').onsubmit = async (e) => {
  e.preventDefault();
  const btn = $('#btn-submit'), errEl = $('#auth-error');
