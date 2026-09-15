@@ -100,7 +100,7 @@ func (s *Scheduler) sendHabitReminders() {
 		}
 
 		// Send push notification
-		s.pushService.SendToUser(habit.UserID, services.PushPayload{
+		if err := s.pushService.SendToUser(habit.UserID, services.PushPayload{
 			Title: "HabitFlow",
 			Body:  fmt.Sprintf("Waktunya: %s!%s", habit.Name, streakText),
 			Icon:  "/icons/icon-192.png",
@@ -109,7 +109,10 @@ func (s *Scheduler) sendHabitReminders() {
 				HabitID: habit.ID,
 				URL:     "/habits",
 			},
-		})
+		}); err != nil {
+			log.Printf("Failed to send reminder: habit=%d user=%d name=%s err=%v", habit.ID, habit.UserID, habit.Name, err)
+			continue
+		}
 
 		log.Printf("Reminder sent: habit=%d user=%d name=%s", habit.ID, habit.UserID, habit.Name)
 	}
