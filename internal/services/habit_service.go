@@ -55,9 +55,16 @@ func validateNotifyTime(t *string) error {
 		return nil
 	}
 	if !notifyTimeRegex.MatchString(*t) {
-		return errors.New("format notify_time harus HH:MM (contoh: 07:00)")
+		return newValidationError("format notify_time harus HH:MM (contoh: 07:00)")
 	}
 	return nil
+}
+
+// notFoundHabit reports a missing habit. The message is deliberately the same
+// whether the habit does not exist or belongs to someone else, so it never
+// reveals that another user's habit exists.
+func notFoundHabit() error {
+	return newNotFoundError("habit tidak ditemukan")
 }
 
 // toResponse converts a Habit + its Streak into a flat HabitResponse.
@@ -98,7 +105,7 @@ func (s *HabitService) Create(userID uint, input CreateHabitInput) (*HabitRespon
 	}
 
 	if err := s.DB.Create(&habit).Error; err != nil {
-		return nil, errors.New("gagal membuat habit")
+		return nil, internalError(err)
 	}
 
 	// Initialize streak record
@@ -130,7 +137,7 @@ func (s *HabitService) GetAll(userID uint) ([]HabitResponse, error) {
 	if err := s.DB.Where("user_id = ? AND is_active = ?", userID, true).
 		Order("created_at DESC").
 		Find(&habits).Error; err != nil {
-		return nil, errors.New("gagal mengambil daftar habit")
+		return nil, internalError(err)
 	}
 
 	if len(habits) == 0 {
@@ -173,9 +180,9 @@ func (s *HabitService) GetByID(userID, habitID uint) (*HabitResponse, error) {
 	var habit models.Habit
 	if err := s.DB.Where("id = ? AND user_id = ?", habitID, userID).First(&habit).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("habit tidak ditemukan")
+			return nil, notFoundHabit()
 		}
-		return nil, errors.New("gagal mengambil habit")
+		return nil, internalError(err)
 	}
 
 	resp := s.toResponse(habit)
@@ -188,9 +195,9 @@ func (s *HabitService) Update(userID, habitID uint, input UpdateHabitInput) (*Ha
 	var habit models.Habit
 	if err := s.DB.Where("id = ? AND user_id = ?", habitID, userID).First(&habit).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("habit tidak ditemukan")
+			return nil, notFoundHabit()
 		}
-		return nil, errors.New("gagal mengambil habit")
+		return nil, internalError(err)
 	}
 
 	// Validate notify_time if provided
@@ -213,7 +220,7 @@ func (s *HabitService) Update(userID, habitID uint, input UpdateHabitInput) (*Ha
 
 	if len(updates) > 0 {
 		if err := s.DB.Model(&habit).Updates(updates).Error; err != nil {
-			return nil, errors.New("gagal mengupdate habit")
+			return nil, internalError(err)
 		}
 	}
 
@@ -229,13 +236,13 @@ func (s *HabitService) Delete(userID, habitID uint) error {
 	if err := s.DB.Where("id = ? AND user_id = ? AND is_active = ?", habitID, userID, true).
 		First(&habit).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return errors.New("habit tidak ditemukan")
+			return notFoundHabit()
 		}
-		return errors.New("gagal mengambil habit")
+		return internalError(err)
 	}
 
 	if err := s.DB.Model(&habit).Update("is_active", false).Error; err != nil {
-		return errors.New("gagal menghapus habit")
+		return internalError(err)
 	}
 
 	return nil

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
 	"testing"
@@ -217,6 +218,88 @@ func TestUpdateHabit_Unauthorized(t *testing.T) {
 	body := jsonBody(t, map[string]string{"name": "X"})
 	w := doRequest(env.Router, "PUT", "/api/v1/habits/1", body, "")
 	assertStatus(t, w, 401)
+}
+
+// TestUpdateHabit_InvalidNotifyTime locks the contract that a validation failure is a
+// 400, not a 404. Regression guard: the handler used to derive this status by comparing
+// the error message string, so any rewording silently turned a 400 into a 404.
+func TestUpdateHabit_InvalidNotifyTime(t *testing.T) {
+	env := setupTestRouter(t)
+	user := createTestUser(t, env.DB, "BadTime", "badtime@test.com", "password123")
+	token := generateAccessToken(t, env.Cfg, user.ID, user.Email)
+	habit := createTestHabit(t, env.DB, user.ID, "Habit", "health")
+
+	body := jsonBody(t, map[string]string{"notify_time": "25:99"})
+	w := doRequest(env.Router, "PUT", fmt.Sprintf("/api/v1/habits/%d", habit.ID), body, token)
+	assertStatus(t, w, 400)
+
+	resp := parseJSON(t, w)
+	if resp["data"] != nil {
+		t.Errorf("expected data=null on error, got %v", resp["data"])
+	}
+	msg, ok := resp["message"].(string)
+	if !ok || msg == "" {
+		t.Fatalf("expected a non-empty message, got %v", resp["message"])
+	}
+}
+
+// TestUpdateHabit_InvalidNotifyTimeIsNotNotFound is the sharp edge of the same bug:
+// a bad notify_time must never be reported as "habit tidak ditemukan".
+func TestUpdateHabit_InvalidNotifyTimeIsNotNotFound(t *testing.T) {
+	env := setupTestRouter(t)
+	user := createTestUser(t, env.DB, "BadTime2", "badtime2@test.com", "password123")
+	token := generateAccessToken(t, env.Cfg, user.ID, user.Email)
+	habit := createTestHabit(t, env.DB, user.ID, "Habit", "health")
+
+	body := jsonBody(t, map[string]string{"notify_time": "7:00"})
+	w := doRequest(env.Router, "PUT", fmt.Sprintf("/api/v1/habits/%d", habit.ID), body, token)
+
+	if w.Code == 404 {
+		t.Fatalf("invalid notify_time reported as 404 Not Found; body=%s", w.Body.String())
+	}
+	assertStatus(t, w, 400)
+
+	resp := parseJSON(t, w)
+	msg, _ := resp["message"].(string)
+	if strings.Contains(msg, "tidak ditemukan") {
+		t.Errorf("validation failure must not claim the habit is missing, got %q", msg)
+	}
+}
+
+// TestHabitErrors_DoNotLeakInternalDetail proves that the raw error text from the
+// service layer never reaches the client, whatever the failure.
+func TestHabitErrors_DoNotLeakInternalDetail(t *testing.T) {
+	env := setupTestRouter(t)
+	user := createTestUser(t, env.DB, "Leak", "leak@test.com", "password123")
+	token := generateAccessToken(t, env.Cfg, user.ID, user.Email)
+
+	// Markers that only ever appear in driver-level error text.
+	leaks := []string{"SQLSTATE", "sql:", "gorm", "UNIQUE constraint", "no such table", "pq:"}
+
+	cases := []struct {
+		name   string
+		method string
+		path   string
+		body   *bytes.Reader
+	}{
+		{"update missing habit", "PUT", "/api/v1/habits/9999", jsonBody(t, map[string]string{"name": "X"})},
+		{"get missing habit", "GET", "/api/v1/habits/9999", nil},
+		{"delete missing habit", "DELETE", "/api/v1/habits/9999", nil},
+		{"create invalid notify_time", "POST", "/api/v1/habits", jsonBody(t, map[string]string{"name": "X", "notify_time": "99:99"})},
+		{"list habits", "GET", "/api/v1/habits", nil},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w := doRequest(env.Router, tc.method, tc.path, tc.body, token)
+			body := strings.ToLower(w.Body.String())
+			for _, marker := range leaks {
+				if strings.Contains(body, strings.ToLower(marker)) {
+					t.Errorf("response leaks internal detail %q: %s", marker, w.Body.String())
+				}
+			}
+		})
+	}
 }
 
 func TestDeleteHabit_Success(t *testing.T) {
