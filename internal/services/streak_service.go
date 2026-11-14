@@ -1,6 +1,7 @@
 package services
 
 import (
+	"errors"
 	"time"
 
 	"habitflow/internal/models"
@@ -27,6 +28,12 @@ func TodayWIB() string {
 // YesterdayWIB returns yesterday's date string in WIB timezone.
 func YesterdayWIB() string {
 	return time.Now().In(WIB).AddDate(0, 0, -1).Format("2006-01-02")
+}
+
+// StreakReader is the minimal interface for reading streak data.
+// Implemented by StreakService; allows HabitService to depend on abstraction.
+type StreakReader interface {
+	GetStreakSummary(habitID uint) (currentStreak, longestStreak int, err error)
 }
 
 // StreakService handles streak calculation logic.
@@ -218,6 +225,19 @@ func (s *StreakService) GetStreak(habitID uint) (*models.Streak, error) {
 		return nil, err
 	}
 	return &streak, nil
+}
+
+// GetStreakSummary returns only the current and longest streak for a habit.
+// Implements StreakReader interface.
+func (s *StreakService) GetStreakSummary(habitID uint) (currentStreak, longestStreak int, err error) {
+	var streak models.Streak
+	if err := s.DB.Where("habit_id = ?", habitID).First(&streak).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return 0, 0, nil // not found -> zero values, no error
+		}
+		return 0, 0, err
+	}
+	return streak.CurrentStreak, streak.LongestStreak, nil
 }
 
 // TodayStatus holds a habit's check-in status for today.

@@ -68,8 +68,8 @@ func setupTestRouter(t *testing.T) *testEnv {
 	}
 
 	authService := services.NewAuthService(db, cfg)
-	habitService := services.NewHabitService(db)
 	streakService := services.NewStreakService(db)
+	habitService := services.NewHabitService(db, streakService)
 	scoreService := services.NewScoreService(db)
 	insightService := services.NewInsightService(db)
 	reportService := services.NewReportService(db, scoreService, insightService)

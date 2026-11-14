@@ -12,12 +12,13 @@ import (
 
 // HabitService handles CRUD operations for habits.
 type HabitService struct {
-	DB *gorm.DB
+	DB         *gorm.DB
+	StreakReader StreakReader
 }
 
 // NewHabitService creates a new HabitService.
-func NewHabitService(db *gorm.DB) *HabitService {
-	return &HabitService{DB: db}
+func NewHabitService(db *gorm.DB, streakReader StreakReader) *HabitService {
+	return &HabitService{DB: db, StreakReader: streakReader}
 }
 
 // CreateHabitInput holds data for creating a new habit.
@@ -69,8 +70,15 @@ func notFoundHabit() error {
 
 // toResponse converts a Habit + its Streak into a flat HabitResponse.
 func (s *HabitService) toResponse(habit models.Habit) HabitResponse {
-	var streak models.Streak
-	s.DB.Where("habit_id = ?", habit.ID).First(&streak)
+	currentStreak, longestStreak := 0, 0
+	if s.StreakReader != nil {
+		if cs, ls, err := s.StreakReader.GetStreakSummary(habit.ID); err == nil {
+			currentStreak, longestStreak = cs, ls
+		} else if err != nil {
+			// Log warning but don't fail - preserve zero values
+			// TODO: replace with structured logger when available
+		}
+	}
 
 	return HabitResponse{
 		ID:            habit.ID,
@@ -78,8 +86,8 @@ func (s *HabitService) toResponse(habit models.Habit) HabitResponse {
 		Category:      habit.Category,
 		NotifyTime:    habit.NotifyTime,
 		IsActive:      habit.IsActive,
-		CurrentStreak: streak.CurrentStreak,
-		LongestStreak: streak.LongestStreak,
+		CurrentStreak: currentStreak,
+		LongestStreak: longestStreak,
 		CreatedAt:     habit.CreatedAt,
 	}
 }
