@@ -11,8 +11,7 @@ import (
 
 func TestHabitService_Create_InvalidNotifyTimeIsValidationError(t *testing.T) {
 	db := setupTestDB(t)
-	streakSvc := NewStreakService(db)
-	svc := NewHabitService(db, streakSvc)
+	svc := NewHabitService(db)
 	userID, _ := seedHabit(t, db, "valuser", "Habit", "health")
 
 	bad := "25:99"
@@ -30,8 +29,7 @@ func TestHabitService_Create_InvalidNotifyTimeIsValidationError(t *testing.T) {
 
 func TestHabitService_Update_InvalidNotifyTimeIsValidationError(t *testing.T) {
 	db := setupTestDB(t)
-	streakSvc := NewStreakService(db)
-	svc := NewHabitService(db, streakSvc)
+	svc := NewHabitService(db)
 	userID, _ := seedHabit(t, db, "valuser2", "Habit", "health")
 
 	created, err := svc.Create(userID, CreateHabitInput{Name: "X"})
@@ -51,8 +49,7 @@ func TestHabitService_Update_InvalidNotifyTimeIsValidationError(t *testing.T) {
 
 func TestHabitService_Update_MissingHabitIsNotFound(t *testing.T) {
 	db := setupTestDB(t)
-	streakSvc := NewStreakService(db)
-	svc := NewHabitService(db, streakSvc)
+	svc := NewHabitService(db)
 	userID, _ := seedHabit(t, db, "nfuser", "Habit", "health")
 
 	name := "New"
@@ -67,8 +64,7 @@ func TestHabitService_Update_MissingHabitIsNotFound(t *testing.T) {
 
 func TestHabitService_GetByID_MissingHabitIsNotFound(t *testing.T) {
 	db := setupTestDB(t)
-	streakSvc := NewStreakService(db)
-	svc := NewHabitService(db, streakSvc)
+	svc := NewHabitService(db)
 	userID, _ := seedHabit(t, db, "nfuser2", "Habit", "health")
 
 	_, err := svc.GetByID(userID, 999999)
@@ -82,8 +78,7 @@ func TestHabitService_GetByID_MissingHabitIsNotFound(t *testing.T) {
 
 func TestHabitService_Delete_MissingHabitIsNotFound(t *testing.T) {
 	db := setupTestDB(t)
-	streakSvc := NewStreakService(db)
-	svc := NewHabitService(db, streakSvc)
+	svc := NewHabitService(db)
 	userID, _ := seedHabit(t, db, "nfuser3", "Habit", "health")
 
 	err := svc.Delete(userID, 999999)
@@ -99,8 +94,7 @@ func TestHabitService_Delete_MissingHabitIsNotFound(t *testing.T) {
 // distinction is what the HTTP layer maps to 400 versus 404.
 func TestHabitService_ValidationIsDistinctFromNotFound(t *testing.T) {
 	db := setupTestDB(t)
-	streakSvc := NewStreakService(db)
-	svc := NewHabitService(db, streakSvc)
+	svc := NewHabitService(db)
 	userID, _ := seedHabit(t, db, "distinct", "Habit", "health")
 
 	bad := "99:99"
@@ -112,5 +106,16 @@ func TestHabitService_ValidationIsDistinctFromNotFound(t *testing.T) {
 	}
 	if errors.Is(notFoundErr, ErrValidation) {
 		t.Error("a missing record must not be classified as a validation failure")
+	}
+}
+
+func TestHabitService_Checkin_MissingHabitIsNotFound(t *testing.T) {
+	db := setupTestDB(t)
+	svc := NewHabitService(db)
+	userID, _ := seedHabit(t, db, "checkin_missing", "Habit", "health")
+
+	_, err := svc.Checkin(userID, 999999, nil)
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expected ErrNotFound, got %v", err)
 	}
 }

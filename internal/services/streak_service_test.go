@@ -12,7 +12,7 @@ import (
 // TestStreak_FirstCheckIn verifies the very first check-in for a habit.
 func TestStreak_FirstCheckIn(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewStreakService(db)
+	svc := NewHabitService(db)
 	userID, habitID := seedHabit(t, db, "u_first", "Minum Air", "health")
 
 	result, err := svc.Checkin(userID, habitID, nil)
@@ -36,23 +36,20 @@ func TestStreak_FirstCheckIn(t *testing.T) {
 		t.Error("expected completed_at to be set")
 	}
 
-	// Verify streak record in DB
-	streak, err := svc.GetStreak(habitID)
+	// Verify streak via HabitService interface
+	habit, err := svc.GetByID(userID, habitID)
 	if err != nil {
-		t.Fatalf("GetStreak failed: %v", err)
+		t.Fatalf("GetByID failed: %v", err)
 	}
-	if streak.CurrentStreak != 1 || streak.LongestStreak != 1 {
-		t.Errorf("DB streak mismatch: current=%d, longest=%d", streak.CurrentStreak, streak.LongestStreak)
-	}
-	if streak.LastDoneDate == nil || *streak.LastDoneDate != TodayWIB() {
-		t.Errorf("expected last_done_date=%s, got %v", TodayWIB(), streak.LastDoneDate)
+	if habit.CurrentStreak != 1 || habit.LongestStreak != 1 {
+		t.Errorf("streak mismatch: current=%d, longest=%d", habit.CurrentStreak, habit.LongestStreak)
 	}
 }
 
 // TestStreak_ConsecutiveDay verifies streak continuation on consecutive days.
 func TestStreak_ConsecutiveDay(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewStreakService(db)
+	svc := NewHabitService(db)
 
 	t.Run("StreakContinues_LongestUnchanged", func(t *testing.T) {
 		userID, habitID := seedHabit(t, db, "u_consec1", "Olahraga", "health")
@@ -94,7 +91,7 @@ func TestStreak_ConsecutiveDay(t *testing.T) {
 // TestStreak_SkippedOneDay verifies streak resets when one day is skipped.
 func TestStreak_SkippedOneDay(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewStreakService(db)
+	svc := NewHabitService(db)
 	userID, habitID := seedHabit(t, db, "u_skip1", "Baca Buku", "learning")
 
 	twoDaysAgo := time.Now().In(WIB).AddDate(0, 0, -2).Format("2006-01-02")
@@ -116,7 +113,7 @@ func TestStreak_SkippedOneDay(t *testing.T) {
 // TestStreak_SkippedMultipleDays verifies streak resets when multiple days are skipped.
 func TestStreak_SkippedMultipleDays(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewStreakService(db)
+	svc := NewHabitService(db)
 	userID, habitID := seedHabit(t, db, "u_skip5", "Tidur Awal", "health")
 
 	fiveDaysAgo := time.Now().In(WIB).AddDate(0, 0, -5).Format("2006-01-02")
@@ -138,7 +135,7 @@ func TestStreak_SkippedMultipleDays(t *testing.T) {
 // TestStreak_SameDayDoubleCheckIn verifies double check-in on same day returns error.
 func TestStreak_SameDayDoubleCheckIn(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewStreakService(db)
+	svc := NewHabitService(db)
 	userID, habitID := seedHabit(t, db, "u_double", "Code", "productivity")
 
 	// First checkin succeeds
@@ -160,16 +157,16 @@ func TestStreak_SameDayDoubleCheckIn(t *testing.T) {
 	}
 
 	// Verify streak is unchanged after the failed second attempt
-	streak, _ := svc.GetStreak(habitID)
-	if streak.CurrentStreak != 1 {
-		t.Errorf("streak should not change on duplicate: expected 1, got %d", streak.CurrentStreak)
+	habit, _ := svc.GetByID(userID, habitID)
+	if habit.CurrentStreak != 1 {
+		t.Errorf("streak should not change on duplicate: expected 1, got %d", habit.CurrentStreak)
 	}
 }
 
 // TestStreak_LongestStreakNeverDecreases verifies longest_streak never goes down.
 func TestStreak_LongestStreakNeverDecreases(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewStreakService(db)
+	svc := NewHabitService(db)
 	userID, habitID := seedHabit(t, db, "u_longest", "Meditate", "spiritual")
 
 	// Simulate: had longest=10, then gap, now checking in again
@@ -194,7 +191,7 @@ func TestStreak_LongestStreakNeverDecreases(t *testing.T) {
 // TestStreak_NewLongestStreak verifies longest_streak updates when surpassed.
 func TestStreak_NewLongestStreak(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewStreakService(db)
+	svc := NewHabitService(db)
 	userID, habitID := seedHabit(t, db, "u_newlong", "Run", "health")
 
 	// current=10, longest=9, yesterday done → checkin → current=11, longest=11
@@ -217,7 +214,7 @@ func TestStreak_NewLongestStreak(t *testing.T) {
 // TestStreak_UndoCheckIn verifies undo recalculates streak from remaining logs.
 func TestStreak_UndoCheckIn(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewStreakService(db)
+	svc := NewHabitService(db)
 
 	t.Run("UndoWithPreviousDays", func(t *testing.T) {
 		userID, habitID := seedHabit(t, db, "u_undo1", "Minum Air", "health")
@@ -241,17 +238,14 @@ func TestStreak_UndoCheckIn(t *testing.T) {
 			t.Fatalf("undo should succeed: %v", err)
 		}
 
-		streak, _ := svc.GetStreak(habitID)
+		habit, _ := svc.GetByID(userID, habitID)
 		// Yesterday + DayBefore = 2 consecutive days
-		if streak.CurrentStreak != 2 {
-			t.Errorf("expected recalculated streak=2, got %d", streak.CurrentStreak)
-		}
-		if streak.LastDoneDate == nil || *streak.LastDoneDate != yesterday {
-			t.Errorf("expected last_done_date=%s, got %v", yesterday, streak.LastDoneDate)
+		if habit.CurrentStreak != 2 {
+			t.Errorf("expected recalculated streak=2, got %d", habit.CurrentStreak)
 		}
 		// longest never decreases
-		if streak.LongestStreak < 2 {
-			t.Errorf("expected longest_streak >= 2, got %d", streak.LongestStreak)
+		if habit.LongestStreak < 2 {
+			t.Errorf("expected longest_streak >= 2, got %d", habit.LongestStreak)
 		}
 	})
 
@@ -269,12 +263,16 @@ func TestStreak_UndoCheckIn(t *testing.T) {
 			t.Fatalf("undo should succeed: %v", err)
 		}
 
-		streak, _ := svc.GetStreak(habitID)
-		if streak.CurrentStreak != 0 {
-			t.Errorf("expected streak=0 after undo only checkin, got %d", streak.CurrentStreak)
+		habit, _ := svc.GetByID(userID, habitID)
+		if habit.CurrentStreak != 0 {
+			t.Errorf("expected streak=0 after undo only checkin, got %d", habit.CurrentStreak)
 		}
-		if streak.LastDoneDate != nil {
-			t.Errorf("expected last_done_date=nil, got %v", streak.LastDoneDate)
+		overview, err := svc.GetTodayStatus(userID)
+		if err != nil {
+			t.Fatalf("GetTodayStatus failed: %v", err)
+		}
+		if len(overview.Habits) != 1 || overview.Habits[0].IsDoneToday {
+			t.Errorf("expected habit not done today after undo, got %+v", overview.Habits)
 		}
 	})
 
@@ -303,9 +301,9 @@ func TestStreak_UndoCheckIn(t *testing.T) {
 			t.Fatalf("undo failed: %v", err)
 		}
 
-		streak, _ := svc.GetStreak(habitID)
-		if streak.CurrentStreak != 1 {
-			t.Errorf("expected recalculated streak=1, got %d", streak.CurrentStreak)
+		habit, _ := svc.GetByID(userID, habitID)
+		if habit.CurrentStreak != 1 {
+			t.Errorf("expected recalculated streak=1, got %d", habit.CurrentStreak)
 		}
 	})
 
@@ -325,7 +323,7 @@ func TestStreak_UndoCheckIn(t *testing.T) {
 // TestCheckin_WithNote verifies note is stored with check-in.
 func TestCheckin_WithNote(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewStreakService(db)
+	svc := NewHabitService(db)
 	userID, habitID := seedHabit(t, db, "u_note", "Journaling", "creative")
 
 	note := "Wrote 2 pages today"
@@ -348,7 +346,7 @@ func TestCheckin_WithNote(t *testing.T) {
 // TestCheckin_HabitNotFound verifies error for non-existent habit.
 func TestCheckin_HabitNotFound(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewStreakService(db)
+	svc := NewHabitService(db)
 	seedHabit(t, db, "u_notfound", "Dummy", "general")
 
 	_, err := svc.Checkin(1, 9999, nil)
@@ -360,7 +358,7 @@ func TestCheckin_HabitNotFound(t *testing.T) {
 // TestCheckin_InactiveHabit verifies error for deactivated habit.
 func TestCheckin_InactiveHabit(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewStreakService(db)
+	svc := NewHabitService(db)
 	userID, habitID := seedHabit(t, db, "u_inactive", "Old Habit", "general")
 
 	// Deactivate the habit
@@ -375,7 +373,7 @@ func TestCheckin_InactiveHabit(t *testing.T) {
 // TestCheckin_WrongUser verifies a user cannot check in another user's habit.
 func TestCheckin_WrongUser(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewStreakService(db)
+	svc := NewHabitService(db)
 	_, habitID := seedHabit(t, db, "u_owner", "My Habit", "general")
 
 	// Create second user
@@ -391,7 +389,7 @@ func TestCheckin_WrongUser(t *testing.T) {
 // TestGetTodayStatus verifies the today status aggregation.
 func TestGetTodayStatus(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewStreakService(db)
+	svc := NewHabitService(db)
 
 	t.Run("MixedStatus", func(t *testing.T) {
 		user := models.User{Name: "u_status", Email: "status@test.com", PasswordHash: "hash"}
@@ -410,17 +408,20 @@ func TestGetTodayStatus(t *testing.T) {
 		// Check in h1 today
 		svc.Checkin(user.ID, h1.ID, nil)
 
-		statuses, err := svc.GetTodayStatus(user.ID)
+		overview, err := svc.GetTodayStatus(user.ID)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-
-		// Should only include active habits (h1, h2), not h3
-		if len(statuses) != 2 {
-			t.Fatalf("expected 2 statuses, got %d", len(statuses))
+		if overview.Date != TodayWIB() {
+			t.Errorf("expected date=%s, got %s", TodayWIB(), overview.Date)
 		}
 
-		for _, s := range statuses {
+		// Should only include active habits (h1, h2), not h3
+		if len(overview.Habits) != 2 {
+			t.Fatalf("expected 2 statuses, got %d", len(overview.Habits))
+		}
+
+		for _, s := range overview.Habits {
 			if s.Name == "HabitA" && !s.IsDoneToday {
 				t.Error("HabitA should be done today")
 			}
@@ -434,12 +435,12 @@ func TestGetTodayStatus(t *testing.T) {
 		user := models.User{Name: "u_empty", Email: "empty@test.com", PasswordHash: "hash"}
 		db.Create(&user)
 
-		statuses, err := svc.GetTodayStatus(user.ID)
+		overview, err := svc.GetTodayStatus(user.ID)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if len(statuses) != 0 {
-			t.Errorf("expected 0 statuses, got %d", len(statuses))
+		if len(overview.Habits) != 0 {
+			t.Errorf("expected 0 statuses, got %d", len(overview.Habits))
 		}
 	})
 }

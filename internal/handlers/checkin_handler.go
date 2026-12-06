@@ -1,26 +1,22 @@
 package handlers
 
 import (
-	"errors"
 	"net/http"
 	"strconv"
 
 	"habitflow/internal/services"
 
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
 )
 
 // CheckinHandler handles daily habit check-in requests.
 type CheckinHandler struct {
-	StreakService *services.StreakService
+	Service *services.HabitService
 }
 
 // NewCheckinHandler creates a new CheckinHandler.
-func NewCheckinHandler(streakService *services.StreakService) *CheckinHandler {
-	return &CheckinHandler{
-		StreakService: streakService,
-	}
+func NewCheckinHandler(service *services.HabitService) *CheckinHandler {
+	return &CheckinHandler{Service: service}
 }
 
 // checkInput holds the optional request body for a check-in.
@@ -33,39 +29,16 @@ func (h *CheckinHandler) Check(c *gin.Context) {
 	userID := c.GetUint("user_id")
 	habitID, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "ID habit tidak valid",
-			"data":    nil,
-		})
+		respondBadRequest(c, "ID habit tidak valid")
 		return
 	}
 
 	var input checkInput
 	c.ShouldBindJSON(&input) // optional body
 
-	result, err := h.StreakService.Checkin(userID, uint(habitID), input.Note)
+	result, err := h.Service.Checkin(userID, uint(habitID), input.Note)
 	if err != nil {
-		switch {
-		case errors.Is(err, services.ErrAlreadyCheckedIn):
-			c.JSON(http.StatusConflict, gin.H{
-				"success": false,
-				"message": err.Error(),
-				"data":    nil,
-			})
-		case errors.Is(err, gorm.ErrRecordNotFound):
-			c.JSON(http.StatusNotFound, gin.H{
-				"success": false,
-				"message": "Habit tidak ditemukan",
-				"data":    nil,
-			})
-		default:
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"success": false,
-				"message": "Gagal melakukan checkin: " + err.Error(),
-				"data":    nil,
-			})
-		}
+		respondError(c, err)
 		return
 	}
 
@@ -81,29 +54,12 @@ func (h *CheckinHandler) Undo(c *gin.Context) {
 	userID := c.GetUint("user_id")
 	habitID, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "ID habit tidak valid",
-			"data":    nil,
-		})
+		respondBadRequest(c, "ID habit tidak valid")
 		return
 	}
 
-	err = h.StreakService.UndoCheckin(userID, uint(habitID))
-	if err != nil {
-		if errors.Is(err, services.ErrNoCheckinToday) {
-			c.JSON(http.StatusNotFound, gin.H{
-				"success": false,
-				"message": err.Error(),
-				"data":    nil,
-			})
-		} else {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"success": false,
-				"message": "Gagal membatalkan checkin: " + err.Error(),
-				"data":    nil,
-			})
-		}
+	if err := h.Service.UndoCheckin(userID, uint(habitID)); err != nil {
+		respondError(c, err)
 		return
 	}
 
@@ -118,22 +74,15 @@ func (h *CheckinHandler) Undo(c *gin.Context) {
 func (h *CheckinHandler) Today(c *gin.Context) {
 	userID := c.GetUint("user_id")
 
-	statuses, err := h.StreakService.GetTodayStatus(userID)
+	overview, err := h.Service.GetTodayStatus(userID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"success": false,
-			"message": "Gagal mengambil status hari ini: " + err.Error(),
-			"data":    nil,
-		})
+		respondError(c, err)
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "Status habit hari ini",
-		"data": gin.H{
-			"date":   services.TodayWIB(),
-			"habits": statuses,
-		},
+		"data":    overview,
 	})
 }

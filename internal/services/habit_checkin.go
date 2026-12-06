@@ -30,22 +30,6 @@ func YesterdayWIB() string {
 	return time.Now().In(WIB).AddDate(0, 0, -1).Format("2006-01-02")
 }
 
-// StreakReader is the minimal interface for reading streak data.
-// Implemented by StreakService; allows HabitService to depend on abstraction.
-type StreakReader interface {
-	GetStreakSummary(habitID uint) (currentStreak, longestStreak int, err error)
-}
-
-// StreakService handles streak calculation logic.
-type StreakService struct {
-	DB *gorm.DB
-}
-
-// NewStreakService creates a new StreakService.
-func NewStreakService(db *gorm.DB) *StreakService {
-	return &StreakService{DB: db}
-}
-
 // CheckinResult holds the flat response data after a check-in operation.
 type CheckinResult struct {
 	HabitID       uint       `json:"habit_id"`
@@ -58,9 +42,25 @@ type CheckinResult struct {
 	XPEarned      int        `json:"xp_earned"`
 }
 
+// TodayStatus holds a habit's check-in status for today.
+type TodayStatus struct {
+	HabitID       uint    `json:"habit_id"`
+	Name          string  `json:"name"`
+	Category      string  `json:"category"`
+	IsDoneToday   bool    `json:"is_done_today"`
+	CurrentStreak int     `json:"current_streak"`
+	Note          *string `json:"note"`
+}
+
+// TodayOverview holds today's date and all active habits' check-in statuses.
+type TodayOverview struct {
+	Date   string        `json:"date"`
+	Habits []TodayStatus `json:"habits"`
+}
+
 // Checkin performs the full check-in logic inside a database transaction:
 // creates/updates HabitLog, updates Streak, and returns the flat result.
-func (s *StreakService) Checkin(userID, habitID uint, note *string) (*CheckinResult, error) {
+func (s *HabitService) Checkin(userID, habitID uint, note *string) (*CheckinResult, error) {
 	today := TodayWIB()
 	yesterday := YesterdayWIB()
 	var result CheckinResult
@@ -70,7 +70,10 @@ func (s *StreakService) Checkin(userID, habitID uint, note *string) (*CheckinRes
 		var habit models.Habit
 		if err := tx.Where("id = ? AND user_id = ? AND is_active = ?", habitID, userID, true).
 			First(&habit).Error; err != nil {
-			return gorm.ErrRecordNotFound
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return notFoundHabit()
+			}
+			return internalError(err)
 		}
 
 		// 2. Check if already checked in today
@@ -89,7 +92,7 @@ func (s *StreakService) Checkin(userID, habitID uint, note *string) (*CheckinRes
 			existingLog.CompletedAt = &now
 			existingLog.Note = note
 			if err := tx.Save(&existingLog).Error; err != nil {
-				return err
+				return internalError(err)
 			}
 		} else {
 			existingLog = models.HabitLog{
@@ -101,7 +104,7 @@ func (s *StreakService) Checkin(userID, habitID uint, note *string) (*CheckinRes
 				CompletedAt: &now,
 			}
 			if err := tx.Create(&existingLog).Error; err != nil {
-				return err
+				return internalError(err)
 			}
 		}
 
@@ -109,29 +112,27 @@ func (s *StreakService) Checkin(userID, habitID uint, note *string) (*CheckinRes
 		var streak models.Streak
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("habit_id = ?", habitID).First(&streak).Error; err != nil {
-			// Create if not exists
 			streak = models.Streak{
 				HabitID:       habitID,
 				CurrentStreak: 0,
 				LongestStreak: 0,
 			}
-			tx.Create(&streak)
+			if err := tx.Create(&streak).Error; err != nil {
+				return internalError(err)
+			}
 		}
 
 		// 5. Calculate new streak
 		if streak.LastDoneDate != nil {
 			switch *streak.LastDoneDate {
 			case yesterday:
-				// Consecutive day — continue streak
 				streak.CurrentStreak++
 			case today:
 				// Same day — already counted, skip
 			default:
-				// Gap — start new streak
 				streak.CurrentStreak = 1
 			}
 		} else {
-			// First-ever check-in
 			streak.CurrentStreak = 1
 		}
 
@@ -142,7 +143,7 @@ func (s *StreakService) Checkin(userID, habitID uint, note *string) (*CheckinRes
 
 		streak.LastDoneDate = &today
 		if err := tx.Save(&streak).Error; err != nil {
-			return err
+			return internalError(err)
 		}
 
 		// 7. Build result
@@ -167,13 +168,16 @@ func (s *StreakService) Checkin(userID, habitID uint, note *string) (*CheckinRes
 }
 
 // UndoCheckin removes today's check-in and recalculates the streak in a transaction.
-func (s *StreakService) UndoCheckin(userID, habitID uint) error {
+func (s *HabitService) UndoCheckin(userID, habitID uint) error {
 	today := TodayWIB()
 
 	return s.DB.Transaction(func(tx *gorm.DB) error {
 		// 1. Find and delete today's log
 		result := tx.Where("habit_id = ? AND user_id = ? AND date = ? AND is_done = ?",
 			habitID, userID, today, true).Delete(&models.HabitLog{})
+		if result.Error != nil {
+			return internalError(result.Error)
+		}
 		if result.RowsAffected == 0 {
 			return ErrNoCheckinToday
 		}
@@ -182,14 +186,16 @@ func (s *StreakService) UndoCheckin(userID, habitID uint) error {
 		var streak models.Streak
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("habit_id = ?", habitID).First(&streak).Error; err != nil {
-			return err
+			return internalError(err)
 		}
 
 		// 3. Recalculate streak from remaining logs
 		var logs []models.HabitLog
-		tx.Where("habit_id = ? AND is_done = ?", habitID, true).
+		if err := tx.Where("habit_id = ? AND is_done = ?", habitID, true).
 			Order("date DESC").
-			Find(&logs)
+			Find(&logs).Error; err != nil {
+			return internalError(err)
+		}
 
 		if len(logs) == 0 {
 			streak.CurrentStreak = 0
@@ -197,14 +203,11 @@ func (s *StreakService) UndoCheckin(userID, habitID uint) error {
 		} else {
 			streak.LastDoneDate = &logs[0].Date
 
-			// Count consecutive days backwards from the most recent log
 			currentStreak := 1
 			for i := 1; i < len(logs); i++ {
 				curr, _ := time.Parse("2006-01-02", logs[i-1].Date)
 				prev, _ := time.Parse("2006-01-02", logs[i].Date)
-				diff := curr.Sub(prev).Hours() / 24
-
-				if diff == 1 {
+				if curr.Sub(prev).Hours()/24 == 1 {
 					currentStreak++
 				} else {
 					break
@@ -214,84 +217,47 @@ func (s *StreakService) UndoCheckin(userID, habitID uint) error {
 		}
 		// longest_streak never decreases
 
-		return tx.Save(&streak).Error
+		if err := tx.Save(&streak).Error; err != nil {
+			return internalError(err)
+		}
+		return nil
 	})
 }
 
-// GetStreak returns the streak for a habit.
-func (s *StreakService) GetStreak(habitID uint) (*models.Streak, error) {
-	var streak models.Streak
-	if err := s.DB.Where("habit_id = ?", habitID).First(&streak).Error; err != nil {
-		return nil, err
-	}
-	return &streak, nil
-}
-
-// GetStreakSummary returns only the current and longest streak for a habit.
-// Implements StreakReader interface.
-func (s *StreakService) GetStreakSummary(habitID uint) (currentStreak, longestStreak int, err error) {
-	var streak models.Streak
-	if err := s.DB.Where("habit_id = ?", habitID).First(&streak).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return 0, 0, nil // not found -> zero values, no error
-		}
-		return 0, 0, err
-	}
-	return streak.CurrentStreak, streak.LongestStreak, nil
-}
-
-// TodayStatus holds a habit's check-in status for today.
-type TodayStatus struct {
-	HabitID       uint    `json:"habit_id"`
-	Name          string  `json:"name"`
-	Category      string  `json:"category"`
-	IsDoneToday   bool    `json:"is_done_today"`
-	CurrentStreak int     `json:"current_streak"`
-	Note          *string `json:"note"`
-}
-
-// GetTodayStatus returns all active habits for a user with today's check-in status.
-// Uses batch queries for logs and streaks to avoid N+1 problem.
-// Before: 1 + 2N queries (1 habits + N logs + N streaks). After: 3 queries total.
-func (s *StreakService) GetTodayStatus(userID uint) ([]TodayStatus, error) {
+// GetTodayStatus returns today's WIB date and all active habits for a user with check-in status.
+func (s *HabitService) GetTodayStatus(userID uint) (*TodayOverview, error) {
 	today := TodayWIB()
 
 	var habits []models.Habit
 	if err := s.DB.Where("user_id = ? AND is_active = ?", userID, true).
 		Order("created_at ASC").
 		Find(&habits).Error; err != nil {
-		return nil, err
+		return nil, internalError(err)
 	}
 
 	if len(habits) == 0 {
-		return []TodayStatus{}, nil
+		return &TodayOverview{Date: today, Habits: []TodayStatus{}}, nil
 	}
 
-	// Collect habit IDs for batch queries
 	habitIDs := make([]uint, len(habits))
 	for i, h := range habits {
 		habitIDs[i] = h.ID
 	}
 
-	// Batch-fetch today's logs for all habits in one query (N+1 fix)
 	var logs []models.HabitLog
 	s.DB.Where("habit_id IN ? AND date = ? AND is_done = ?", habitIDs, today, true).Find(&logs)
-
 	logMap := make(map[uint]models.HabitLog, len(logs))
 	for _, log := range logs {
 		logMap[log.HabitID] = log
 	}
 
-	// Batch-fetch all streaks in one query (N+1 fix)
 	var streaks []models.Streak
 	s.DB.Where("habit_id IN ?", habitIDs).Find(&streaks)
-
 	streakMap := make(map[uint]models.Streak, len(streaks))
 	for _, st := range streaks {
 		streakMap[st.HabitID] = st
 	}
 
-	// Build statuses using pre-fetched maps — no more per-habit queries
 	statuses := make([]TodayStatus, 0, len(habits))
 	for _, habit := range habits {
 		status := TodayStatus{
@@ -299,18 +265,24 @@ func (s *StreakService) GetTodayStatus(userID uint) ([]TodayStatus, error) {
 			Name:     habit.Name,
 			Category: habit.Category,
 		}
-
 		if log, ok := logMap[habit.ID]; ok {
 			status.IsDoneToday = true
 			status.Note = log.Note
 		}
-
 		if st, ok := streakMap[habit.ID]; ok {
 			status.CurrentStreak = st.CurrentStreak
 		}
-
 		statuses = append(statuses, status)
 	}
 
-	return statuses, nil
+	return &TodayOverview{Date: today, Habits: statuses}, nil
+}
+
+// getStreakSummary returns only the current and longest streak for a habit.
+func (s *HabitService) getStreakSummary(habitID uint) (currentStreak, longestStreak int) {
+	var streak models.Streak
+	if err := s.DB.Where("habit_id = ?", habitID).First(&streak).Error; err != nil {
+		return 0, 0
+	}
+	return streak.CurrentStreak, streak.LongestStreak
 }

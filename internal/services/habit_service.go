@@ -10,15 +10,14 @@ import (
 	"gorm.io/gorm"
 )
 
-// HabitService handles CRUD operations for habits.
+// HabitService is the deep module for habit CRUD, daily check-ins, and streak tracking.
 type HabitService struct {
-	DB         *gorm.DB
-	StreakReader StreakReader
+	DB *gorm.DB
 }
 
 // NewHabitService creates a new HabitService.
-func NewHabitService(db *gorm.DB, streakReader StreakReader) *HabitService {
-	return &HabitService{DB: db, StreakReader: streakReader}
+func NewHabitService(db *gorm.DB) *HabitService {
+	return &HabitService{DB: db}
 }
 
 // CreateHabitInput holds data for creating a new habit.
@@ -70,15 +69,7 @@ func notFoundHabit() error {
 
 // toResponse converts a Habit + its Streak into a flat HabitResponse.
 func (s *HabitService) toResponse(habit models.Habit) HabitResponse {
-	currentStreak, longestStreak := 0, 0
-	if s.StreakReader != nil {
-		if cs, ls, err := s.StreakReader.GetStreakSummary(habit.ID); err == nil {
-			currentStreak, longestStreak = cs, ls
-		} else if err != nil {
-			// Log warning but don't fail - preserve zero values
-			// TODO: replace with structured logger when available
-		}
-	}
+	currentStreak, longestStreak := s.getStreakSummary(habit.ID)
 
 	return HabitResponse{
 		ID:            habit.ID,

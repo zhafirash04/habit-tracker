@@ -41,15 +41,14 @@ func Setup(cfg *config.Config) *gin.Engine {
 	db := database.DB
 
 	authService := services.NewAuthService(db, cfg)
-	streakService := services.NewStreakService(db)
-	habitService := services.NewHabitService(db, streakService)
+	habitService := services.NewHabitService(db)
 	reportService := services.NewReportService(db)
 	pushService := services.NewPushService(db, cfg)
 
 	// Initialize handlers
 	authHandler := handlers.NewAuthHandler(authService)
 	habitHandler := handlers.NewHabitHandler(habitService)
-	checkinHandler := handlers.NewCheckinHandler(streakService)
+	checkinHandler := handlers.NewCheckinHandler(habitService)
 	reportHandler := handlers.NewReportHandler(reportService)
 	pushHandler := handlers.NewPushHandler(pushService)
 	healthHandler := handlers.NewHealthHandler(cfg, db)
