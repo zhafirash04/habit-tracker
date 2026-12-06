@@ -37,7 +37,7 @@ func main() {
 
 	// Initialize and start scheduler
 	db := database.DB
-	pushService := services.NewPushService(db, cfg)
+	pushService := services.NewPushService(db, cfg, nil)
 	reportService := services.NewReportService(db)
 
 	sched := scheduler.New(db, pushService, reportService)

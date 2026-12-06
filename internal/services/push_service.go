@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
@@ -17,10 +18,15 @@ import (
 	"gorm.io/gorm"
 )
 
+// PushSender delivers a serialized Web Push payload to a single subscription.
+// Production uses webpush.SendNotification; tests inject a mock adapter.
+type PushSender func(payload []byte, sub *webpush.Subscription, opts *webpush.Options) (*http.Response, error)
+
 // PushService handles Web Push notifications.
 type PushService struct {
-	DB  *gorm.DB
-	Cfg *config.Config
+	DB     *gorm.DB
+	Cfg    *config.Config
+	Sender PushSender
 }
 
 var vapidKeyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -28,9 +34,12 @@ var pushKeyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 const maxSubscriptionsPerUser = 5
 
-// NewPushService creates a new PushService.
-func NewPushService(db *gorm.DB, cfg *config.Config) *PushService {
-	return &PushService{DB: db, Cfg: cfg}
+// NewPushService creates a new PushService. If sender is nil, it defaults to webpush.SendNotification.
+func NewPushService(db *gorm.DB, cfg *config.Config, sender PushSender) *PushService {
+	if sender == nil {
+		sender = webpush.SendNotification
+	}
+	return &PushService{DB: db, Cfg: cfg, Sender: sender}
 }
 
 // SubscribeKeys holds the p256dh and auth keys from the browser PushSubscription.
@@ -131,11 +140,14 @@ func (s *PushService) SendToUser(userID uint, payload PushPayload) error {
 			},
 		}
 
-		resp, err := webpush.SendNotification(payloadBytes, subscription, &webpush.Options{
+		resp, err := s.Sender(payloadBytes, subscription, &webpush.Options{
 			VAPIDPublicKey:  s.Cfg.VAPIDPublicKey,
 			VAPIDPrivateKey: s.Cfg.VAPIDPrivateKey,
 			Subscriber:      s.Cfg.VAPIDSubject,
 		})
+		if resp != nil && resp.Body != nil {
+			resp.Body.Close()
+		}
 		if err != nil {
 			log.Printf("Failed to send push to %s: %v", sub.Endpoint, err)
 			if resp != nil && (resp.StatusCode == 410 || resp.StatusCode == 404) {
@@ -145,7 +157,6 @@ func (s *PushService) SendToUser(userID uint, payload PushPayload) error {
 			}
 			continue
 		}
-		resp.Body.Close()
 	}
 
 	return nil

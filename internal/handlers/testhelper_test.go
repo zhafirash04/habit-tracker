@@ -70,7 +70,7 @@ func setupTestRouter(t *testing.T) *testEnv {
 	authService := services.NewAuthService(db, cfg)
 	habitService := services.NewHabitService(db)
 	reportService := services.NewReportService(db)
-	pushService := services.NewPushService(db, cfg)
+	pushService := services.NewPushService(db, cfg, nil)
 
 	authHandler := NewAuthHandler(authService)
 	habitHandler := NewHabitHandler(habitService)

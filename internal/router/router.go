@@ -43,7 +43,7 @@ func Setup(cfg *config.Config) *gin.Engine {
 	authService := services.NewAuthService(db, cfg)
 	habitService := services.NewHabitService(db)
 	reportService := services.NewReportService(db)
-	pushService := services.NewPushService(db, cfg)
+	pushService := services.NewPushService(db, cfg, nil)
 
 	// Initialize handlers
 	authHandler := handlers.NewAuthHandler(authService)

@@ -68,7 +68,7 @@ func setupSecurityRouter(t *testing.T) *secEnv {
 	authSvc := services.NewAuthService(db, cfg)
 	habitSvc := services.NewHabitService(db)
 	reportSvc := services.NewReportService(db)
-	pushSvc := services.NewPushService(db, cfg)
+	pushSvc := services.NewPushService(db, cfg, nil)
 
 	authH := handlers.NewAuthHandler(authSvc)
 	habitH := handlers.NewHabitHandler(habitSvc)
