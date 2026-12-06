@@ -9,20 +9,15 @@ import (
 	"gorm.io/gorm"
 )
 
-// ReportService generates weekly reports.
+// ReportService is the deep module for habit reporting, consistency scoring,
+// pattern insights, daily snapshots, and gamification stats.
 type ReportService struct {
-	DB             *gorm.DB
-	ScoreService   *ScoreService
-	InsightService *InsightService
+	DB *gorm.DB
 }
 
 // NewReportService creates a new ReportService.
-func NewReportService(db *gorm.DB, scoreService *ScoreService, insightService *InsightService) *ReportService {
-	return &ReportService{
-		DB:             db,
-		ScoreService:   scoreService,
-		InsightService: insightService,
-	}
+func NewReportService(db *gorm.DB) *ReportService {
+	return &ReportService{DB: db}
 }
 
 // WeeklyReport holds the data for a weekly report.
@@ -55,34 +50,35 @@ type HabitStreakSummary struct {
 	LongestStreak int    `json:"longest_streak"`
 }
 
-// GenerateWeekly generates a weekly report for a user.
-func (s *ReportService) GenerateWeekly(userID uint) (*WeeklyReport, error) {
+// currentWeekRangeWIB returns Monday..today (YYYY-MM-DD) in WIB.
+func currentWeekRangeWIB() (string, string) {
 	now := time.Now().In(WIB)
-	// Find Monday of the current week
 	weekday := int(now.Weekday())
 	if weekday == 0 {
 		weekday = 7 // Sunday = 7
 	}
 	monday := now.AddDate(0, 0, -(weekday - 1))
-	startStr := monday.Format("2006-01-02")
-	endStr := now.Format("2006-01-02")
+	return monday.Format("2006-01-02"), now.Format("2006-01-02")
+}
+
+// GenerateWeekly generates a weekly report for a user.
+func (s *ReportService) GenerateWeekly(userID uint) (*WeeklyReport, error) {
+	startStr, endStr := currentWeekRangeWIB()
 	return s.GenerateWeeklyForPeriod(userID, startStr, endStr)
 }
 
 // GenerateWeeklyForPeriod generates a weekly report for a specific date range.
 func (s *ReportService) GenerateWeeklyForPeriod(userID uint, startStr, endStr string) (*WeeklyReport, error) {
-	// Parse dates to calculate days
-	startDate, err := time.Parse("2006-01-02", startStr)
+	startDate, err := time.ParseInLocation("2006-01-02", startStr, WIB)
 	if err != nil {
 		return nil, err
 	}
-	endDate, err := time.Parse("2006-01-02", endStr)
+	endDate, err := time.ParseInLocation("2006-01-02", endStr, WIB)
 	if err != nil {
 		return nil, err
 	}
-	days := int(endDate.Sub(startDate).Hours()/24) + 1
-	if days < 1 {
-		days = 7
+	if endDate.Before(startDate) {
+		return nil, fmt.Errorf("end date %s cannot be before start date %s", endStr, startStr)
 	}
 
 	// Count active habits
@@ -104,13 +100,13 @@ func (s *ReportService) GenerateWeeklyForPeriod(userID uint, startStr, endStr st
 	}
 
 	// Get consistency score
-	score, err := s.ScoreService.CalculateForRange(userID, startDate, endDate)
+	score, err := s.calculateScoreForRange(userID, startDate, endDate, 0, "")
 	if err != nil {
 		return nil, err
 	}
 
 	// Get insights
-	insights, err := s.InsightService.Generate(userID, startStr, endStr)
+	insights, err := s.GenerateInsightsForPeriod(userID, startStr, endStr)
 	if err != nil {
 		return nil, err
 	}
@@ -253,7 +249,7 @@ func (s *ReportService) GetUserStats(userID uint) (*UserStats, error) {
 	}
 
 	consistencyScore := 0.0
-	scoreObj, err := s.ScoreService.Calculate(userID, 30)
+	scoreObj, err := s.CalculateScore(userID, 30)
 	if err == nil && scoreObj != nil {
 		consistencyScore = scoreObj.Overall
 	}

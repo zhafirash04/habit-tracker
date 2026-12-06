@@ -10,21 +10,15 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ReportHandler handles report and score requests.
+// ReportHandler handles report, score, and insight requests.
 type ReportHandler struct {
-	ReportService      *services.ReportService
-	ScoreService       *services.ScoreService
-	InsightService     *services.InsightService
-	DailyReportService *services.DailyReportService
+	ReportService *services.ReportService
 }
 
 // NewReportHandler creates a new ReportHandler.
-func NewReportHandler(reportService *services.ReportService, scoreService *services.ScoreService, insightService *services.InsightService, dailyReportService *services.DailyReportService) *ReportHandler {
+func NewReportHandler(reportService *services.ReportService) *ReportHandler {
 	return &ReportHandler{
-		ReportService:      reportService,
-		ScoreService:       scoreService,
-		InsightService:     insightService,
-		DailyReportService: dailyReportService,
+		ReportService: reportService,
 	}
 }
 
@@ -69,7 +63,7 @@ func (h *ReportHandler) Score(c *gin.Context) {
 		}
 	}
 
-	score, err := h.ScoreService.Calculate(userID, days)
+	score, err := h.ReportService.CalculateScore(userID, days)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"success": false,
@@ -90,16 +84,7 @@ func (h *ReportHandler) Score(c *gin.Context) {
 func (h *ReportHandler) Insights(c *gin.Context) {
 	userID := c.GetUint("user_id")
 
-	now := time.Now()
-	weekday := int(now.Weekday())
-	if weekday == 0 {
-		weekday = 7
-	}
-	monday := now.AddDate(0, 0, -(weekday - 1))
-	startStr := monday.Format("2006-01-02")
-	endStr := now.Format("2006-01-02")
-
-	insights, err := h.InsightService.Generate(userID, startStr, endStr)
+	insights, err := h.ReportService.GenerateInsights(userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"success": false,
@@ -136,7 +121,7 @@ func (h *ReportHandler) Daily(c *gin.Context) {
 		date = time.Now().In(services.WIB)
 	}
 
-	report, err := h.DailyReportService.Generate(userID, date)
+	report, err := h.ReportService.GenerateDaily(userID, date)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"success": false,

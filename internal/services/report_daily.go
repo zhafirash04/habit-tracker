@@ -1,11 +1,10 @@
 package services
 
 import (
+	"strconv"
 	"time"
 
 	"habitflow/internal/models"
-
-	"gorm.io/gorm"
 )
 
 // DailyReport holds the complete daily report data.
@@ -59,20 +58,10 @@ type DailyComparison struct {
 	Message            string `json:"message"`
 }
 
-// DailyReportService generates daily reports.
-type DailyReportService struct {
-	DB *gorm.DB
-}
-
-// NewDailyReportService creates a new DailyReportService.
-func NewDailyReportService(db *gorm.DB) *DailyReportService {
-	return &DailyReportService{DB: db}
-}
-
 var dayNamesID = []string{"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"}
 
-// Generate produces a daily report for the given user and date.
-func (s *DailyReportService) Generate(userID uint, date time.Time) (*DailyReport, error) {
+// GenerateDaily produces a daily snapshot report for the given user and date.
+func (s *ReportService) GenerateDaily(userID uint, date time.Time) (*DailyReport, error) {
 	day := date.In(WIB)
 	dayStart := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, WIB)
 	dayEnd := dayStart.Add(24*time.Hour - time.Second)
@@ -166,9 +155,9 @@ func (s *DailyReportService) Generate(userID uint, date time.Time) (*DailyReport
 	} else if completed < yc {
 		trend = "down"
 		if remaining > 0 {
-			message = "Kemarin kamu menyelesaikan " + itoa(yc) + " habit. Ayo selesaikan " + itoa(remaining) + " habit lagi!"
+			message = "Kemarin kamu menyelesaikan " + strconv.Itoa(yc) + " habit. Ayo selesaikan " + strconv.Itoa(remaining) + " habit lagi!"
 		} else {
-			message = "Kemarin kamu menyelesaikan " + itoa(yc) + " habit."
+			message = "Kemarin kamu menyelesaikan " + strconv.Itoa(yc) + " habit."
 		}
 	} else {
 		if completed == totalHabits && totalHabits > 0 {
@@ -178,7 +167,7 @@ func (s *DailyReportService) Generate(userID uint, date time.Time) (*DailyReport
 		}
 	}
 
-	report := &DailyReport{
+	return &DailyReport{
 		Date:    dateStr,
 		DayName: dayNamesID[dayStart.Weekday()],
 		Summary: DailySummary{
@@ -199,26 +188,5 @@ func (s *DailyReportService) Generate(userID uint, date time.Time) (*DailyReport
 			Message:            message,
 		},
 		GeneratedAt: time.Now().In(WIB),
-	}
-
-	return report, nil
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	s := ""
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	for n > 0 {
-		s = string(rune('0'+n%10)) + s
-		n /= 10
-	}
-	if neg {
-		s = "-" + s
-	}
-	return s
+	}, nil
 }

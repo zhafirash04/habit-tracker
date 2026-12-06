@@ -12,7 +12,7 @@ import (
 // TestScore_PerfectScore verifies 100% score when all days are done.
 func TestScore_PerfectScore(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewScoreService(db)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "score_perf", Email: "score_perf@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -28,7 +28,7 @@ func TestScore_PerfectScore(t *testing.T) {
 		insertLog(t, db, habit.ID, user.ID, date, true)
 	}
 
-	result, err := svc.Calculate(user.ID, 7)
+	result, err := svc.CalculateScore(user.ID, 7)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -53,10 +53,10 @@ func TestScore_PerfectScore(t *testing.T) {
 // TestScore_ZeroScore verifies 0% score when no days are done.
 func TestScore_ZeroScore(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewScoreService(db)
+	svc := NewReportService(db)
 	userID, _ := seedHabit(t, db, "score_zero", "Olahraga", "health")
 
-	result, err := svc.Calculate(userID, 7)
+	result, err := svc.CalculateScore(userID, 7)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -75,12 +75,12 @@ func TestScore_ZeroScore(t *testing.T) {
 // TestScore_NoHabits verifies empty result for user with no habits.
 func TestScore_NoHabits(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewScoreService(db)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "score_empty", Email: "score_empty@test.com", PasswordHash: "hash"}
 	db.Create(&user)
 
-	result, err := svc.Calculate(user.ID, 7)
+	result, err := svc.CalculateScore(user.ID, 7)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -96,7 +96,7 @@ func TestScore_NoHabits(t *testing.T) {
 // TestScore_PartialCompletion verifies score for partial completion.
 func TestScore_PartialCompletion(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewScoreService(db)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "score_half", Email: "score_half@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -112,7 +112,7 @@ func TestScore_PartialCompletion(t *testing.T) {
 		insertLog(t, db, habit.ID, user.ID, date, true)
 	}
 
-	result, err := svc.Calculate(user.ID, 7)
+	result, err := svc.CalculateScore(user.ID, 7)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -129,7 +129,7 @@ func TestScore_PartialCompletion(t *testing.T) {
 // TestScore_MultipleHabits verifies average calculation across multiple habits.
 func TestScore_MultipleHabits(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewScoreService(db)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "score_multi", Email: "score_multi@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -149,7 +149,7 @@ func TestScore_MultipleHabits(t *testing.T) {
 	db.Model(&h2).Update("created_at", time.Now().AddDate(0, 0, -10))
 	db.Create(&models.Streak{HabitID: h2.ID})
 
-	result, err := svc.Calculate(user.ID, 7)
+	result, err := svc.CalculateScore(user.ID, 7)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestScore_MultipleHabits(t *testing.T) {
 // TestScore_ScoreNeverExceeds100 verifies score is capped at 100%.
 func TestScore_ScoreNeverExceeds100(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewScoreService(db)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "score_cap", Email: "score_cap@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -181,7 +181,7 @@ func TestScore_ScoreNeverExceeds100(t *testing.T) {
 	today := time.Now().Format("2006-01-02")
 	insertLog(t, db, habit.ID, user.ID, today, true)
 
-	result, err := svc.Calculate(user.ID, 7)
+	result, err := svc.CalculateScore(user.ID, 7)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -199,7 +199,7 @@ func TestScore_ScoreNeverExceeds100(t *testing.T) {
 // TestScore_HabitBaruSehari verifies score for a brand new habit (created today).
 func TestScore_HabitBaruSehari(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewScoreService(db)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "score_baru", Email: "score_baru@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -213,7 +213,7 @@ func TestScore_HabitBaruSehari(t *testing.T) {
 	today := time.Now().Format("2006-01-02")
 	insertLog(t, db, habit.ID, user.ID, today, true)
 
-	result, err := svc.Calculate(user.ID, 7)
+	result, err := svc.CalculateScore(user.ID, 7)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -233,7 +233,7 @@ func TestScore_HabitBaruSehari(t *testing.T) {
 // TestScore_InactiveHabitsExcluded verifies inactive habits are excluded.
 func TestScore_InactiveHabitsExcluded(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewScoreService(db)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "score_inact", Email: "score_inact@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -253,7 +253,7 @@ func TestScore_InactiveHabitsExcluded(t *testing.T) {
 	db.Model(&inactive).Update("is_active", false)
 	db.Create(&models.Streak{HabitID: inactive.ID})
 
-	result, err := svc.Calculate(user.ID, 7)
+	result, err := svc.CalculateScore(user.ID, 7)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -269,7 +269,7 @@ func TestScore_InactiveHabitsExcluded(t *testing.T) {
 // TestScore_Periods verifies correct period strings.
 func TestScore_Periods(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewScoreService(db)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "score_per", Email: "score_per@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -285,7 +285,7 @@ func TestScore_Periods(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			result, err := svc.Calculate(user.ID, tc.days)
+			result, err := svc.CalculateScore(user.ID, tc.days)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -297,7 +297,7 @@ func TestScore_Periods(t *testing.T) {
 
 	// Custom period (neither 7 nor 30)
 	t.Run("CustomPeriod", func(t *testing.T) {
-		result, err := svc.Calculate(user.ID, 14)
+		result, err := svc.CalculateScore(user.ID, 14)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -314,7 +314,7 @@ func TestScore_Periods(t *testing.T) {
 // TestScore_HabitNameInResult verifies habit name is returned in result.
 func TestScore_HabitNameInResult(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewScoreService(db)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "score_name", Email: "score_name@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -323,7 +323,7 @@ func TestScore_HabitNameInResult(t *testing.T) {
 	db.Create(&habit)
 	db.Create(&models.Streak{HabitID: habit.ID})
 
-	result, err := svc.Calculate(user.ID, 7)
+	result, err := svc.CalculateScore(user.ID, 7)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

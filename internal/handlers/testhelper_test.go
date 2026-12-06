@@ -70,16 +70,13 @@ func setupTestRouter(t *testing.T) *testEnv {
 	authService := services.NewAuthService(db, cfg)
 	streakService := services.NewStreakService(db)
 	habitService := services.NewHabitService(db, streakService)
-	scoreService := services.NewScoreService(db)
-	insightService := services.NewInsightService(db)
-	reportService := services.NewReportService(db, scoreService, insightService)
+	reportService := services.NewReportService(db)
 	pushService := services.NewPushService(db, cfg)
 
 	authHandler := NewAuthHandler(authService)
 	habitHandler := NewHabitHandler(habitService)
 	checkinHandler := NewCheckinHandler(streakService)
-	dailyReportService := services.NewDailyReportService(db)
-	reportHandler := NewReportHandler(reportService, scoreService, insightService, dailyReportService)
+	reportHandler := NewReportHandler(reportService)
 	pushHandler := NewPushHandler(pushService)
 	healthHandler := NewHealthHandler(cfg, db)
 

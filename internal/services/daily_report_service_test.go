@@ -9,7 +9,7 @@ import (
 
 func TestDailyReport_FrozenSnapshot_IgnoresFutureHabits(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewDailyReportService(db)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "SnapshotUser", Email: "snapshot@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -27,7 +27,7 @@ func TestDailyReport_FrozenSnapshot_IgnoresFutureHabits(t *testing.T) {
 
 	db.Create(&models.HabitLog{HabitID: habitA.ID, UserID: user.ID, Date: "2026-03-11", IsDone: true})
 
-	report, err := svc.Generate(user.ID, time.Date(2026, 3, 11, 12, 0, 0, 0, WIB))
+	report, err := svc.GenerateDaily(user.ID, time.Date(2026, 3, 11, 12, 0, 0, 0, WIB))
 	if err != nil {
 		t.Fatalf("Generate failed: %v", err)
 	}
@@ -45,7 +45,7 @@ func TestDailyReport_FrozenSnapshot_IgnoresFutureHabits(t *testing.T) {
 
 func TestDailyReport_FrozenSnapshot_KeepsSoftDeletedHabits(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewDailyReportService(db)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "DeletedUser", Email: "deleted@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -58,7 +58,7 @@ func TestDailyReport_FrozenSnapshot_KeepsSoftDeletedHabits(t *testing.T) {
 	// Soft delete happens later, report date must remain stable.
 	db.Model(&habit).Update("is_active", false)
 
-	report, err := svc.Generate(user.ID, time.Date(2026, 3, 11, 12, 0, 0, 0, WIB))
+	report, err := svc.GenerateDaily(user.ID, time.Date(2026, 3, 11, 12, 0, 0, 0, WIB))
 	if err != nil {
 		t.Fatalf("Generate failed: %v", err)
 	}

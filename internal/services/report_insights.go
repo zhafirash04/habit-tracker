@@ -5,19 +5,7 @@ import (
 	"time"
 
 	"habitflow/internal/models"
-
-	"gorm.io/gorm"
 )
-
-// InsightService detects patterns in habit data.
-type InsightService struct {
-	DB *gorm.DB
-}
-
-// NewInsightService creates a new InsightService.
-func NewInsightService(db *gorm.DB) *InsightService {
-	return &InsightService{DB: db}
-}
 
 // Insight represents a single pattern insight.
 type Insight struct {
@@ -26,8 +14,14 @@ type Insight struct {
 	HabitID uint   `json:"habit_id,omitempty"`
 }
 
-// Generate produces pattern insights for a user's habits within a specific period.
-func (s *InsightService) Generate(userID uint, startDate, endDate string) ([]Insight, error) {
+// GenerateInsights produces pattern insights for the current WIB week (Monday..today).
+func (s *ReportService) GenerateInsights(userID uint) ([]Insight, error) {
+	startStr, endStr := currentWeekRangeWIB()
+	return s.GenerateInsightsForPeriod(userID, startStr, endStr)
+}
+
+// GenerateInsightsForPeriod produces pattern insights for a user's habits within a specific period.
+func (s *ReportService) GenerateInsightsForPeriod(userID uint, startDate, endDate string) ([]Insight, error) {
 	var insights []Insight
 
 	// 1. Best day of the week (within the report period)
@@ -73,7 +67,7 @@ func (s *InsightService) Generate(userID uint, startDate, endDate string) ([]Ins
 }
 
 // findBestDay finds the day of the week with the most completed habits within the period.
-func (s *InsightService) findBestDay(userID uint, startDate, endDate string) (string, error) {
+func (s *ReportService) findBestDay(userID uint, startDate, endDate string) (string, error) {
 	var logs []models.HabitLog
 	if err := s.DB.Where("user_id = ? AND is_done = ? AND date >= ? AND date <= ?", userID, true, startDate, endDate).
 		Find(&logs).Error; err != nil {
@@ -102,17 +96,7 @@ func (s *InsightService) findBestDay(userID uint, startDate, endDate string) (st
 		}
 	}
 
-	dayNames := map[time.Weekday]string{
-		time.Sunday:    "Minggu",
-		time.Monday:    "Senin",
-		time.Tuesday:   "Selasa",
-		time.Wednesday: "Rabu",
-		time.Thursday:  "Kamis",
-		time.Friday:    "Jumat",
-		time.Saturday:  "Sabtu",
-	}
-
-	return dayNames[bestDay], nil
+	return dayNamesID[bestDay], nil
 }
 
 // habitLogCount is a helper struct for batch GROUP BY count queries.
@@ -122,9 +106,7 @@ type habitLogCount struct {
 }
 
 // findDeclining finds active habits with no check-in in the last 3 days of the period.
-// Uses a single GROUP BY query instead of per-habit count (N+1 fix).
-// Before: 1 + N queries. After: 2 queries total.
-func (s *InsightService) findDeclining(userID uint, endDate string) ([]models.Habit, error) {
+func (s *ReportService) findDeclining(userID uint, endDate string) ([]models.Habit, error) {
 	end, err := time.Parse("2006-01-02", endDate)
 	if err != nil {
 		return nil, err
@@ -140,7 +122,6 @@ func (s *InsightService) findDeclining(userID uint, endDate string) ([]models.Ha
 		return nil, nil
 	}
 
-	// Batch-fetch check-in counts for all habits in one query (N+1 fix)
 	habitIDs := make([]uint, len(habits))
 	for i, h := range habits {
 		habitIDs[i] = h.ID
@@ -170,11 +151,15 @@ func (s *InsightService) findDeclining(userID uint, endDate string) ([]models.Ha
 }
 
 // findHighConsistency finds habits with >= 80% consistency within the period.
-// Uses a single GROUP BY query instead of per-habit count (N+1 fix).
-// Before: 1 + N queries. After: 2 queries total.
-func (s *InsightService) findHighConsistency(userID uint, startDate, endDate string) ([]string, error) {
-	start, _ := time.Parse("2006-01-02", startDate)
-	end, _ := time.Parse("2006-01-02", endDate)
+func (s *ReportService) findHighConsistency(userID uint, startDate, endDate string) ([]string, error) {
+	start, err := time.Parse("2006-01-02", startDate)
+	if err != nil {
+		return nil, err
+	}
+	end, err := time.Parse("2006-01-02", endDate)
+	if err != nil {
+		return nil, err
+	}
 	totalDays := int(end.Sub(start).Hours()/24) + 1
 	threshold := int(float64(totalDays) * 0.8)
 	if threshold < 1 {
@@ -190,12 +175,9 @@ func (s *InsightService) findHighConsistency(userID uint, startDate, endDate str
 		return nil, nil
 	}
 
-	// Batch-fetch done counts for all habits in one query (N+1 fix)
 	habitIDs := make([]uint, len(habits))
-	habitNames := make(map[uint]string, len(habits))
 	for i, h := range habits {
 		habitIDs[i] = h.ID
-		habitNames[h.ID] = h.Name
 	}
 	var counts []habitLogCount
 	s.DB.Model(&models.HabitLog{}).

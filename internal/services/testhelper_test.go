@@ -84,10 +84,10 @@ func setStreak(t *testing.T, db *gorm.DB, habitID uint, current, longest int, la
 	})
 }
 
-// genInsights calls InsightService.Generate with a date range ending today.
-func genInsights(t *testing.T, svc *InsightService, userID uint, daysBack int) ([]Insight, error) {
+// genInsights calls ReportService.GenerateInsightsForPeriod with a date range ending today.
+func genInsights(t *testing.T, svc *ReportService, userID uint, daysBack int) ([]Insight, error) {
 	t.Helper()
 	end := time.Now().Format("2006-01-02")
 	start := time.Now().AddDate(0, 0, -daysBack).Format("2006-01-02")
-	return svc.Generate(userID, start, end)
+	return svc.GenerateInsightsForPeriod(userID, start, end)
 }

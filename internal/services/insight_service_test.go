@@ -13,7 +13,7 @@ import (
 // TestInsight_BestDay verifies best day detection based on most completions.
 func TestInsight_BestDay(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewInsightService(db)
+	svc := NewReportService(db)
 	userID, habitID := seedHabit(t, db, "ins_best", "Minum Air", "health")
 
 	// Insert multiple logs on Mondays in the last 30 days
@@ -47,7 +47,7 @@ func TestInsight_BestDay(t *testing.T) {
 // TestInsight_WeakestDay verifies best_day detection correctly identifies the dominant day.
 func TestInsight_WeakestDay(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewInsightService(db)
+	svc := NewReportService(db)
 	userID, habitID := seedHabit(t, db, "ins_weak", "Olahraga", "health")
 
 	// Insert logs on specific days to make Saturday the most done day
@@ -81,7 +81,7 @@ func TestInsight_WeakestDay(t *testing.T) {
 // TestInsight_Declining verifies habits with no check-in in 3+ days are flagged.
 func TestInsight_Declining(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewInsightService(db)
+	svc := NewReportService(db)
 
 	t.Run("LastDone5DaysAgo", func(t *testing.T) {
 		userID, habitID := seedHabit(t, db, "ins_dec1", "Olahraga", "health")
@@ -135,7 +135,7 @@ func TestInsight_Declining(t *testing.T) {
 // TestInsight_HighConsistency verifies consistency detection (>=6/7 days).
 func TestInsight_HighConsistency(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewInsightService(db)
+	svc := NewReportService(db)
 
 	t.Run("7of7Days", func(t *testing.T) {
 		userID, habitID := seedHabit(t, db, "ins_con1", "Meditasi", "spiritual")
@@ -217,7 +217,7 @@ func TestInsight_HighConsistency(t *testing.T) {
 // TestInsight_Encouragement_WhenNoData verifies fallback when no insights found.
 func TestInsight_Encouragement_WhenNoData(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewInsightService(db)
+	svc := NewReportService(db)
 
 	// User with no habits → no best_day, no declining, no consistency
 	user := models.User{Name: "ins_enc", Email: "ins_enc@test.com", PasswordHash: "hash"}
@@ -242,7 +242,7 @@ func TestInsight_Encouragement_WhenNoData(t *testing.T) {
 // TestInsight_NoDeclineIfRecentlyDone verifies no declining for recently active habits.
 func TestInsight_NoDeclineIfRecentlyDone(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewInsightService(db)
+	svc := NewReportService(db)
 
 	t.Run("DoneToday", func(t *testing.T) {
 		userID, habitID := seedHabit(t, db, "ins_nodec1", "Code", "productivity")
@@ -302,7 +302,7 @@ func TestInsight_NoDeclineIfRecentlyDone(t *testing.T) {
 // TestInsight_MultipleTypes verifies multiple insight types can coexist.
 func TestInsight_MultipleTypes(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewInsightService(db)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "ins_multi", Email: "ins_multi@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -349,7 +349,7 @@ func TestInsight_MultipleTypes(t *testing.T) {
 // TestInsight_AllDaysPerfect verifies insights when all days are equally active.
 func TestInsight_AllDaysPerfect(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewInsightService(db)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "ins_allperf", Email: "ins_allperf@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -397,7 +397,7 @@ func TestInsight_AllDaysPerfect(t *testing.T) {
 // TestInsight_DayNameTranslation verifies all day names are in Indonesian.
 func TestInsight_DayNameTranslation(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewInsightService(db)
+	svc := NewReportService(db)
 
 	validDayNames := []string{"Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"}
 

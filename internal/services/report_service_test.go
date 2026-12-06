@@ -9,9 +9,7 @@ import (
 
 func TestWeeklyBreakdown_IgnoresRetroactiveHabits(t *testing.T) {
 	db := setupTestDB(t)
-	scoreSvc := NewScoreService(db)
-	insightSvc := NewInsightService(db)
-	svc := NewReportService(db, scoreSvc, insightSvc)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "WeeklyUser", Email: "weekly@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -71,9 +69,7 @@ func TestWeeklyBreakdown_IgnoresRetroactiveHabits(t *testing.T) {
 
 func TestGetUserStats_GamificationLevelsAndBadges(t *testing.T) {
 	db := setupTestDB(t)
-	scoreSvc := NewScoreService(db)
-	insightSvc := NewInsightService(db)
-	svc := NewReportService(db, scoreSvc, insightSvc)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "GamerUser", Email: "gamer@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -133,9 +129,7 @@ func TestGetUserStats_GamificationLevelsAndBadges(t *testing.T) {
 
 func TestGetUserStats_LevelThresholds(t *testing.T) {
 	db := setupTestDB(t)
-	scoreSvc := NewScoreService(db)
-	insightSvc := NewInsightService(db)
-	svc := NewReportService(db, scoreSvc, insightSvc)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "Maya Pratama", Email: "maya_test@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -166,7 +160,7 @@ func TestGetUserStats_LevelThresholds(t *testing.T) {
 
 func TestScore_CalculateForRange(t *testing.T) {
 	db := setupTestDB(t)
-	scoreSvc := NewScoreService(db)
+	svc := NewReportService(db)
 
 	user := models.User{Name: "RangeUser", Email: "range@test.com", PasswordHash: "hash"}
 	db.Create(&user)
@@ -175,7 +169,6 @@ func TestScore_CalculateForRange(t *testing.T) {
 	db.Create(&habit)
 
 	start := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
-	end := time.Date(2026, 3, 7, 0, 0, 0, 0, time.UTC)
 
 	// Create 4 check-ins in the 7-day range
 	for i := 0; i < 4; i++ {
@@ -183,15 +176,31 @@ func TestScore_CalculateForRange(t *testing.T) {
 		db.Create(&models.HabitLog{HabitID: habit.ID, UserID: user.ID, Date: date, IsDone: true})
 	}
 
-	score, err := scoreSvc.CalculateForRange(user.ID, start, end)
+	report, err := svc.GenerateWeeklyForPeriod(user.ID, "2026-03-01", "2026-03-07")
 	if err != nil {
-		t.Fatalf("CalculateForRange failed: %v", err)
+		t.Fatalf("GenerateWeeklyForPeriod failed: %v", err)
 	}
 
-	if len(score.HabitScores) != 1 {
-		t.Fatalf("expected 1 habit score, got %d", len(score.HabitScores))
+	if report.Score == nil || len(report.Score.HabitScores) != 1 {
+		t.Fatalf("expected 1 habit score, got %+v", report.Score)
 	}
-	if score.HabitScores[0].Done != 4 {
-		t.Errorf("expected 4 done, got %d", score.HabitScores[0].Done)
+	if report.Score.HabitScores[0].Done != 4 {
+		t.Errorf("expected 4 done, got %d", report.Score.HabitScores[0].Done)
+	}
+}
+
+func TestGenerateInsights_CurrentWeekWIB(t *testing.T) {
+	db := setupTestDB(t)
+	svc := NewReportService(db)
+
+	user := models.User{Name: "InsightWeekUser", Email: "insightweek@test.com", PasswordHash: "hash"}
+	db.Create(&user)
+
+	insights, err := svc.GenerateInsights(user.ID)
+	if err != nil {
+		t.Fatalf("GenerateInsights failed: %v", err)
+	}
+	if len(insights) == 0 {
+		t.Fatal("expected at least encouragement insight when user has no activity")
 	}
 }
